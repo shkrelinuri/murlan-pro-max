@@ -104,4 +104,15 @@ describe('Murlan rule engine', () => {
       makeCard('f', 'Q', 10)
     ])).toBe(false);
   });
+
+  it('keeps the 2 low, the ace low or high, and jokers out of scales', () => {
+    const deck = generateDeck();
+    const take = (...ranks: Rank[]) => ranks.map((rank) => deck.find((card) => card.rank === rank)!);
+    expect(validateMove(take('A', '2', '3', '4', '5'))).toBe(true);
+    expect(validateMove(take('10', 'J', 'Q', 'K', 'A'))).toBe(true);
+    expect(validateMove(take('J', 'Q', 'K', 'A', '2'))).toBe(false);
+    expect(validateMove(take('Q', 'K', 'A', '2', 'BlackWhiteJoker'))).toBe(false);
+    expect(canBeat(take('3', '4', '5', '6', '7'), take('A', '2', '3', '4', '5'))).toBe(true);
+    expect(canBeat(take('A', '2', '3', '4', '5'), take('3', '4', '5', '6', '7'))).toBe(false);
+  });
 });

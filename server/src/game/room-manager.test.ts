@@ -21,7 +21,7 @@ describe('Room manager', () => {
     const started = manager.startMatch(room.id);
 
     expect(started.phase).toBe('playing');
-    expect(started.players.every((player) => player.hand.length === 7)).toBe(true);
+    expect(started.players.every((player) => player.hand.length >= 13)).toBe(true);
     expect(started.players.some((player) => player.hand.some((card) => card.id === '3-Spades'))).toBe(true);
     expect(started.openingRequired).toBe(true);
   });

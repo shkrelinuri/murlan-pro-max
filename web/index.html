@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="sq">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Murlan</title>
+  <meta name="description" content="Luaj Murlan kundër kompjuterit. Play Murlan, the Albanian card game, against three computer players.">
+  <meta name="theme-color" content="#1e5a3e">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%231e5a3e'/%3E%3Crect x='4' y='2' width='8' height='12' rx='1' fill='%23fff'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Murlan</h1>
+    <span id="target"></span>
+    <nav>
+      <button type="button" id="open-rules" data-text="rules"></button>
+      <button type="button" id="open-settings" data-text="settings"></button>
+    </nav>
+  </header>
+
+  <main>
+    <div id="others"></div>
+    <section id="table" aria-live="polite"><div id="played"></div><p id="who"></p></section>
+    <p id="note"></p>
+    <section id="me">
+      <p id="mine"></p>
+      <p id="status" role="status"></p>
+      <div id="hand"></div>
+      <div id="buttons">
+        <button type="button" id="hint" data-text="hint"></button>
+        <button type="button" id="pass" data-text="pass"></button>
+        <button type="button" id="play" class="main" data-text="play"></button>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="end" aria-labelledby="end-title">
+    <h2 id="end-title"></h2>
+    <p id="end-note"></p>
+    <table id="scores"></table>
+    <button type="button" class="main" id="next"></button>
+  </dialog>
+
+  <dialog id="rules" aria-labelledby="rules-title">
+    <h2 id="rules-title" data-text="rules"></h2>
+    <dl id="rules-list"></dl>
+    <button type="button" data-close data-text="close"></button>
+  </dialog>
+
+  <dialog id="settings" aria-labelledby="settings-title">
+    <h2 id="settings-title" data-text="settings"></h2>
+    <form id="options">
+      <label><span data-text="language"></span><select name="lang"><option value="sq">Shqip</option><option value="en">English</option></select></label>
+      <label><span data-text="level"></span><select name="level"></select></label>
+      <label><span data-text="speed"></span><select name="speed"></select></label>
+      <label><span data-text="target"></span><select name="target"><option>21</option><option>31</option><option>51</option></select></label>
+      <label><span data-text="swap"></span><input type="checkbox" name="swap"></label>
+    </form>
+    <p class="small" data-text="newMatchNote"></p>
+    <p class="small" id="stats"></p>
+    <div class="row"><button type="button" class="main" data-close data-text="close"></button><button type="button" id="new-game" data-text="newGame"></button></div>
+    <p class="small" id="sure" hidden data-text="sure"></p>
+  </dialog>
+
+  <script src="js/text.js"></script>
+  <script src="js/rules.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/bot.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

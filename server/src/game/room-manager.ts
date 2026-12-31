@@ -77,10 +77,15 @@ export class RoomManager {
 
     const shuffled = this.shuffle(generateDeck());
     room.deck = shuffled;
+    // Four players share the whole deck. With fewer, everyone gets the same 13 cards.
+    const dealt = room.players.length === 4 ? shuffled.length : room.players.length * 13;
     for (const player of room.players) {
-      player.hand = shuffled.splice(0, 7);
+      player.hand = [];
       player.ready = true;
     }
+    shuffled.splice(0, dealt).forEach((card, index) => {
+      room.players[index % room.players.length].hand.push(card);
+    });
 
     const dealtOpeningCard = room.players.some((player) => player.hand.some((card) => card.id === '3-Spades'));
     if (!dealtOpeningCard) {

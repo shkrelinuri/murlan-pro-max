@@ -98,13 +98,26 @@ export function getHandType(cards: Card[]): HandType {
   throw new Error('Unsupported or invalid hand shape.');
 }
 
+// In a scale the 2 stands below the 3. The ace goes below the 2, or above the king without one.
+function straightPlaces(cards: Card[]): number[] {
+  const hasTwo = cards.some((card) => card.rank === '2');
+  return cards
+    .map((card) => (card.rank === '2' ? 0 : card.rank === 'A' && hasTwo ? -1 : card.value))
+    .sort((a, b) => a - b);
+}
+
 export function isStraight(cards: Card[]): boolean {
   if (cards.length < 5) {
     return false;
   }
 
-  const uniqueSorted = [...new Set(cards.map((card) => card.value))].sort((a, b) => a - b);
-  if (uniqueSorted.length !== cards.length) {
+  // Jokers can't be in a scale.
+  if (cards.some((card) => card.value >= cardOrder.BlackWhiteJoker)) {
+    return false;
+  }
+
+  const uniqueSorted = straightPlaces(cards);
+  if (new Set(uniqueSorted).size !== cards.length) {
     return false;
   }
 
@@ -139,8 +152,10 @@ export function compareHands(left: Card[], right: Card[]): number {
     throw new Error('Only identical hand types and sizes can be compared.');
   }
 
-  const leftMax = Math.max(...left.map((card) => card.value));
-  const rightMax = Math.max(...right.map((card) => card.value));
+  const top = (cards: Card[]) =>
+    leftType === 'straight' ? Math.max(...straightPlaces(cards)) : Math.max(...cards.map((card) => card.value));
+  const leftMax = top(left);
+  const rightMax = top(right);
 
   return leftMax - rightMax;
 }
