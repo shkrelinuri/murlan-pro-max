@@ -1,15 +1,16 @@
 const $ = (id) => document.getElementById(id);
 const ME = 0;
-const BOTS = ["Agimi", "Drita", "Besniku"];
+const BOTS = ["Noel", "Ajla", "Ergi"];
 const DELAY = { slow: 1700, normal: 950, fast: 350 };
-const SCREENS = ["home", "game", "login", "profile", "options", "rules", "solo", "online", "shop", "learn", "about", "cup"];
-const WITH_BAR = ["home", "shop", "profile", "options"];
+const SCREENS = ["home", "game", "login", "profile", "options", "rules", "solo", "online", "shop", "learn", "about", "cup", "friends"];
+const WITH_BAR = ["home", "friends", "shop", "profile", "options"];
 const DEFAULTS = {
-  lang: (navigator.language || "").startsWith("en") ? "en" : "sq", level: "medium", speed: "normal", target: 21, swap: true,
+  lang: (navigator.language || "").startsWith("en") ? "en" : "sq", level: "medium", speed: "normal", target: 21, seconds: 20, swap: true,
   table: "green", back: "red", fourColours: false, strongFirst: false, autoPass: false, chatter: true, smart: true, teams: false, sound: true, vibrate: true,
 };
 
 let options, stats, profile, wallet;
+let net; // this player online: the secret key, friends, who was asked and who was refused
 let match; // the match on the table
 let solo; // the saved match against the computer
 let mode = "solo"; // solo, daily, cup or online
@@ -34,6 +35,7 @@ function loadPlayer() {
   stats = Stats.fill(data.stats);
   solo = match = data.match || newMatch();
   mode = "solo";
+  net = { key: null, id: null, friends: [], asked: [], blocked: [], ...data.net };
   wallet = Economy.today(Economy.fill(data.wallet));
   // Looks chosen before there was a shop stay yours.
   if (!data.wallet) for (const kind of ["back", "table"]) if (typeof Economy.price(kind, options[kind]) === "number" && !Economy.owns(wallet, kind, options[kind])) wallet.owned.push(`${kind}:${options[kind]}`);
@@ -41,12 +43,13 @@ function loadPlayer() {
   message = "";
   under = null;
   drawnTable = dealtRound = "";
+  Online.restart();
 }
 function save() {
   if (mode === "solo") solo = match;
   if (mode === "daily") wallet.daily = { ...wallet.daily, match };
   if (mode === "cup" && wallet.cup) wallet.cup = { ...wallet.cup, match };
-  return Account.save({ options, stats, match: solo, profile, wallet });
+  return Account.save({ options, stats, match: solo, profile, wallet, net });
 }
 function newMatch() { return { ...Game.start({ target: Number(options.target), swap: options.swap, teams: options.teams }), cast: Cup.cast(3, profile?.avatar) }; }
 const levelNow = () => (mode === "solo" ? options.level : mode === "cup" ? Cup.ROUNDS[wallet.cup.round].level : "medium");
@@ -58,8 +61,8 @@ const faceOf = (seat) => {
   if (mode === "online") return Online.seat(seat)?.avatar ?? 5;
   if (match.cast && match.cast[seat - 1].avatar !== profile.avatar) return match.cast[seat - 1].avatar;
   // The computer players never wear the same face as you.
-  const own = [0, 1, 2];
-  return own[seat - 1] === profile.avatar ? [3, 6, 7][seat - 1] : own[seat - 1];
+  const own = [12, 1, 2];
+  return own[seat - 1] === profile.avatar ? [14, 6, 7][seat - 1] : own[seat - 1];
 };
 const started = () => solo.phase !== "over" && (solo.round > 1 || solo.used.length > 0);
 
@@ -154,7 +157,7 @@ function look() {
 
 function drawScreen() {
   look();
-  ({ home: drawHome, game: draw, login: drawLogin, profile: drawProfile, options: drawOptions, rules: drawRules, solo: drawSolo, online: drawOnline, shop: drawShop, learn: drawLearn, about: drawAbout, cup: drawCup })[screen]();
+  ({ home: drawHome, game: draw, login: drawLogin, profile: drawProfile, options: drawOptions, rules: drawRules, solo: drawSolo, online: drawOnline, shop: drawShop, learn: drawLearn, about: drawAbout, cup: drawCup, friends: drawFriends })[screen]();
 }
 
 const choice = (key, list) => {
@@ -172,7 +175,7 @@ const toggle = (key, text, note) => make("label", { className: "switch" }, make(
 function changed(event) {
   const { name, type, value, checked } = event.target;
   if (!(name in DEFAULTS)) return;
-  options[name] = type === "checkbox" ? checked : name === "target" ? Number(value) : name === "teams" ? value === "true" : value;
+  options[name] = type === "checkbox" ? checked : name === "target" || name === "seconds" ? Number(value) : name === "teams" ? value === "true" : value;
   save();
   if (name === "sound") sound("first");
   if (name === "vibrate") buzz();
@@ -300,7 +303,8 @@ $("edit-form").addEventListener("submit", (event) => {
   profile = { ...profile, avatar: chosenFace, name };
   save();
   $("edit").close();
-  drawProfile();
+  Online.introduce();
+  drawScreen();
 });
 
 // ---------- options and rules
@@ -348,6 +352,13 @@ function draw() {
     const node = make("div", { className: `seat${turn ? " turn" : ""}${place >= 0 || last === "pass" ? " quiet" : ""}` }, pic, make("strong", { textContent: nameOf(seat) }), left);
     if (teams && seat === 2) node.append(make("span", { className: "small", textContent: t().partner }));
     if (mode === "online" && Online.seat(seat) && !Online.seat(seat).here) node.append(make("span", { className: "small", textContent: t().away }));
+    const who = mode === "online" && Online.seat(seat);
+    if (who?.id && !net.friends.some((f) => f.id === who.id) && !net.asked.some((f) => f.id === who.id)) {
+      const plus = make("button", { type: "button", className: "befriend", textContent: "+" });
+      plus.setAttribute("aria-label", t().addSure(nameOf(seat)));
+      plus.onclick = () => askFriend(who);
+      pic.append(plus);
+    }
     if (place >= 0) pic.append(make("span", { className: "did place", textContent: t().place(place) }));
     else if (last === "pass") pic.append(make("span", { className: "did", textContent: t().passed }));
     if (bubbles[seat]) pic.append(make("span", { className: "bubble", textContent: bubbles[seat] }));
@@ -359,9 +370,10 @@ function draw() {
   $("note").textContent = swapNote();
   $("mine").className = match.phase === "play" && match.turn === ME ? "turn" : "";
   const place = match.out.indexOf(ME);
-  $("mine").replaceChildren(avatar(profile.avatar), make("span", { className: "score", textContent: match.players[ME].score }), ...(place >= 0 ? [make("span", { className: "mark", textContent: t().place(place) })] : match.last[ME] === "pass" ? [make("span", { textContent: t().passed })] : []));
+  $("mine").replaceChildren(make("span", { className: "pic" }, avatar(profile.avatar)), make("span", { className: "score", textContent: match.players[ME].score }), ...(place >= 0 ? [make("span", { className: "mark", textContent: t().place(place) })] : match.last[ME] === "pass" ? [make("span", { textContent: t().passed })] : []));
   if (bubbles[ME]) $("mine").append(make("span", { className: "bubble", textContent: bubbles[ME] }));
   drawHand();
+  Online.clock();
 }
 
 function drawPlayed() {
@@ -407,26 +419,33 @@ const isSwapping = () => match.phase === "swap" && match.swap.winner === ME;
 const isMyTurn = () => match.phase === "play" && match.turn === ME;
 const nothingBeats = () => isMyTurn() && Boolean(match.table) && !Bot.options(Game.seen(match, ME));
 
+// A card in the hand also has its suit under the number, because the next card covers the rest.
+function handCard(c) {
+  const node = cardNode(c, "button");
+  node.type = "button";
+  node.append(make("i", { className: "big", innerHTML: Art.suit(c.suit) }));
+  if (c.value === 10) node.classList.add("ten");
+  node.onclick = () => Hand.tap(c);
+  return node;
+}
+
 function drawHand() {
   const swapping = isSwapping();
   const allowed = swapping ? Game.returnable(match).map((c) => c.id) : null;
   const hand = options.strongFirst ? [...match.players[ME].hand].reverse() : match.players[ME].hand;
-  $("hand").style.setProperty("--columns", innerWidth <= 640 ? (hand.length > 14 ? 8 : 7) : Math.max(1, hand.length));
-  const before = Hand.places();
-  $("hand").replaceChildren(...hand.map((c, i) => {
-    const node = cardNode(c, "button");
-    node.type = "button";
-    node.dataset.id = c.id;
-    node.style.setProperty("--i", i);
-    node.setAttribute("aria-pressed", picked.includes(c.id));
+  const kept = new Map([...$("hand").children].map((n) => [n.dataset.id, n]));
+  const nodes = hand.map((c) => {
+    const node = kept.get(c.id) || handCard(c);
     node.disabled = swapping && !allowed.includes(c.id);
-    node.onclick = () => Hand.tap(c);
     return node;
-  }));
+  });
+  for (const [id, n] of kept) if (!hand.some((c) => c.id === id)) n.remove();
+  nodes.forEach((n, i) => { if ($("hand").children[i] !== n) $("hand").insertBefore(n, $("hand").children[i] || null); });
+  Hand.fan();
   const round = `${match.round}/${match.players.map((p) => p.score).join()}`;
   const fresh = !match.used.length && round !== dealtRound;
   $("hand").classList.toggle("deal", fresh);
-  if (fresh) { dealtRound = round; sound("deal"); } else Hand.settle(before);
+  if (fresh) { dealtRound = round; sound("deal"); }
   drawPicked();
 }
 

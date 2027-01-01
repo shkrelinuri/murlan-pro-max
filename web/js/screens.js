@@ -1,6 +1,6 @@
 // Home, single matches, the hand of the day, the shop, learning and about.
 
-const canOnline = () => Boolean(CONFIG.server) || CONFIG.preview;
+const canOnline = () => Boolean(CONFIG.server) || CONFIG.preview || typeof Demo !== "undefined";
 const canPay = () => Payments.connected || CONFIG.preview;
 const purse = (node) => { node.innerHTML = Art.coin; node.append(make("span", { textContent: wallet.coins })); node.setAttribute("aria-label", t().coins(wallet.coins)); };
 

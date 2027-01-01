@@ -37,7 +37,6 @@
     </header>
     <main>
       <div id="felt">
-        <span id="clock" aria-hidden="true"></span>
         <div id="others"></div>
         <div id="middle" aria-live="polite"><div id="under" aria-hidden="true"></div><div id="played"></div><p id="who"></p></div>
         <p id="note"></p>
@@ -113,6 +112,11 @@
     <div class="sheet narrow" id="online-body"></div>
   </section>
 
+  <section id="friends" class="screen page" hidden>
+    <header><h1 data-text="friends"></h1></header>
+    <div class="sheet" id="friends-body"></div>
+  </section>
+
   <section id="shop" class="screen page" hidden>
     <header><h1 data-text="shop"></h1><span id="shop-purse" class="chip"></span></header>
     <div class="sheet" id="shop-body"></div>
@@ -130,6 +134,7 @@
 
   <nav id="bar">
     <a href="#home" data-icon="home" data-name="home"></a>
+    <a href="#friends" id="bar-friends" data-icon="friends" data-name="friends"></a>
     <a href="#shop" data-icon="shop" data-name="shop"></a>
     <a href="#profile" data-icon="profile" data-name="profile"></a>
     <a href="#options" data-icon="options" data-name="options"></a>
@@ -188,10 +193,10 @@
   <script src="js/native.js"></script>
   <script src="js/cup.js"></script>
   <script src="js/app.js"></script>
-  <script src="js/room.js"></script>
   <script src="js/hand.js"></script>
   <script src="js/screens.js"></script>
   <script src="js/online.js"></script>
+  <script src="js/friends.js"></script>
   <script src="js/start.js"></script>
 </body>
 </html>

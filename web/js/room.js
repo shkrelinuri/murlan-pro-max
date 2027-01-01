@@ -4,16 +4,16 @@ const Room = (() => {
   const inNode = typeof module !== "undefined";
   const G = inNode ? require("./game.js") : Game;
   const B = inNode ? require("./bot.js") : Bot;
-  const WAIT = { turn: 25000, gone: 2000, bot: 900, hand: 12000, open: 15000 };
-  const BOTS = [["Agimi", 0], ["Drita", 1], ["Besniku", 2], ["Liria", 6]];
+  const WAIT = { gone: 2000, bot: 900, hand: 12000, open: 15000 };
+  const BOTS = [["Noel", 12], ["Ajla", 1], ["Ergi", 2], ["Dea", 6]];
   const PHRASES = 8;
 
   function tidy(options = {}) {
-    return { target: [11, 21, 31, 51].includes(options?.target) ? options.target : 21, teams: options?.teams === true, swap: options?.swap !== false };
+    return { target: [11, 21, 31, 51].includes(options?.target) ? options.target : 21, teams: options?.teams === true, swap: options?.swap !== false, seconds: [10, 20, 30].includes(options?.seconds) ? options.seconds : 20 };
   }
   function person(who = {}) {
     const name = String(who?.name || "").trim().replace(/\s+/g, " ");
-    return { name: /^[\p{L}\p{N}_ ]{3,16}$/u.test(name) ? name : "", avatar: Number.isInteger(who?.avatar) && who.avatar >= 0 && who.avatar < 12 ? who.avatar : 5 };
+    return { name: /^[\p{L}\p{N}_ ]{3,16}$/u.test(name) ? name : "", avatar: Number.isInteger(who?.avatar) && who.avatar >= 0 && who.avatar < 16 ? who.avatar : 5 };
   }
 
   function create({ code, options, open = false, random = Math.random, now = Date.now() }) {
@@ -25,12 +25,12 @@ const Room = (() => {
 
     function join(key, who, at) {
       const old = seatOf(key);
-      if (old >= 0) { Object.assign(room.seats[old], { here: true, missed: 0 }); if (playing()) arm(at); return { ok: true }; }
+      if (old >= 0) { Object.assign(room.seats[old], { here: true, missed: 0, ...(playing() ? {} : person(who)) }); if (playing()) arm(at); return { ok: true }; }
       if (playing()) return { error: "started" };
       if (room.match) clear();
       const seat = [0, 2, 1, 3].find((i) => !room.seats[i]);
       if (seat === undefined) return { error: "full" };
-      room.seats[seat] = { key, ...person(who), here: true, missed: 0 };
+      room.seats[seat] = { key, ...person(who), id: who?.id || null, here: true, missed: 0 };
       if (room.open && people().length === 4) begin(at);
       return { ok: true };
     }
@@ -71,7 +71,8 @@ const Room = (() => {
       const seat = actor();
       if (room.match.phase === "over") { room.due = null; return; }
       const s = room.seats[seat];
-      room.due = at + (seat < 0 ? WAIT.hand : s.bot ? WAIT.bot : !s.here || s.missed >= 2 ? WAIT.gone : WAIT.turn);
+      room.due = at + (seat < 0 ? WAIT.hand : s.bot ? WAIT.bot : !s.here || s.missed >= 2 ? WAIT.gone : room.options.seconds * 1000);
+      room.total = room.due - at;
     }
     function set(next, at) {
       if (next.error) return next;
@@ -132,8 +133,8 @@ const Room = (() => {
       const turn = (seat) => (seat === null || seat === undefined || seat < 0 ? seat : (seat - me + 4) % 4);
       const round = (list) => [0, 1, 2, 3].map((i) => list[(i + me) % 4]);
       const out = {
-        code: room.code, open: room.open, options: room.options, host: host() === me, left: room.due === null ? null : Math.max(0, room.due - at),
-        seats: round(room.seats).map((s) => s && { name: s.name, avatar: s.avatar, bot: Boolean(s.bot), here: s.here }),
+        code: room.code, open: room.open, options: room.options, host: host() === me, left: room.due === null ? null : Math.max(0, room.due - at), total: room.total || WAIT.open,
+        seats: round(room.seats).map((s) => s && { id: s.id || null, name: s.name, avatar: s.avatar, bot: Boolean(s.bot), here: s.here }),
         said: round(room.said.map((p, i) => (at - room.saidAt[i] < 3500 ? p : null))), ready: room.ready.map(turn), match: null,
       };
       if (!room.match) return out;
@@ -151,6 +152,6 @@ const Room = (() => {
 
     return { join, gone, leave, start, act, tick, view, people, state: room, playing };
   }
-  return { create, WAIT, PHRASES };
+  return { create, tidy, person, WAIT, PHRASES };
 })();
 if (typeof module !== "undefined") module.exports = Room;

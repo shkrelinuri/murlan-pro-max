@@ -35,6 +35,7 @@ const Sound = (() => {
     card: (a, t) => flick(a, t),
     deal: (a, t) => { for (let i = 0; i < 7; i++) flick(a, t + i * 0.06, 0.2); },
     pass: (a, t) => note(a, t, 170, 0.12, 0.12),
+    tick: (a, t) => note(a, t, 900, 0.05, 0.05),
     turn: (a, t) => note(a, t, 660, 0.14, 0.05),
     no: (a, t) => { note(a, t, 200, 0.12); note(a, t + 0.1, 150, 0.16); },
     first: (a, t) => [523, 659, 784].forEach((p, i) => note(a, t + i * 0.1, p, 0.3)),

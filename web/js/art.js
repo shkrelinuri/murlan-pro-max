@@ -13,6 +13,7 @@ const Art = (() => {
 
   const line = (d) => svg(`<path d="${d}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`);
   const ICONS = {
+    friends: line("M9 11.500a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7ZM2.500 19.500c.4-3.600 3-5.300 6.500-5.300s6.100 1.700 6.500 5.300M15.500 4.800a3.500 3.500 0 0 1 0 6.400M18 14.700c2 .8 3.200 2.400 3.500 4.800"),
     home: line("M4 11l8-7 8 7v9h-5v-6H9v6H4Z"),
     shop: line("M5 8h14l1 12H4ZM8.500 10.500V7a3.500 3.500 0 0 1 7 0v3.500"),
     profile: line("M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4.500 20.500c.5-4 3.500-6 7.500-6s7 2 7.500 6"),
@@ -41,6 +42,10 @@ const Art = (() => {
     { bg: "#2f6f63", skin: "#dba37a", hair: "#1f1a18", shirt: "#f0e6d0", short: true, sun: true, tash: true },
     { bg: "#e0b23c", skin: "#b87a52", hair: "#16110f", shirt: "#7a1f2c", curls: true },
     { bg: "#23202b", skin: "#e9b58d", hair: "#3a2a20", shirt: "#a51d2b", cap: true, beard: true, sash: true },
+    { bg: "#3f6fb5", skin: "#e9b58d", hair: "#2a1f19", shirt: "#f2f2ef", short: true, buds: true },
+    { bg: "#e58f8a", skin: "#f0c3a0", hair: "#3b2318", shirt: "#2c3e50", long: true, bun: true },
+    { bg: "#57a08a", skin: "#dba37a", hair: "#1f1a18", shirt: "#e0702f", short: true, visor: "#1d2733" },
+    { bg: "#b79ad1", skin: "#f3cfb2", hair: "#b9773a", shirt: "#1f1f24", long: true, hoops: true },
   ];
   function face(i) {
     const f = FACES[i] || FACES[0];
@@ -52,6 +57,10 @@ const Art = (() => {
     if (f.short || f.beard) p.push(`<path d="M18.500 30C17 17 24 12.500 33 13c9 .5 14 6 12.500 17-1.500-5-3-7.500-5-9-6 2-13 1.500-17-.5-2.500 2-4 5-5 9.500Z" fill="${f.hair}"/>`);
     if (f.long) p.push(`<path d="M19 30c0-10 5-15 13-15s13 5 13 15c-3-3-6-6-8-9-4 5-11 7-18 9Z" fill="${f.hair}"/>`);
     if (f.curls) p.push(`<g fill="${f.hair}"><circle cx="21" cy="23" r="6"/><circle cx="26" cy="17" r="6.500"/><circle cx="34" cy="15.500" r="7"/><circle cx="42" cy="20" r="6.500"/><circle cx="45" cy="27" r="4.500"/><circle cx="19" cy="29" r="4"/></g>`);
+    if (f.bun) p.push(`<circle cx="32" cy="10" r="7" fill="${f.hair}"/>`);
+    if (f.visor) p.push(`<path d="M18.500 25C18 14 24 9.500 32 9.500S46 14 45.500 25c-8-3-19-3-27 0Z" fill="${f.visor}"/><path d="M19 24.500c8-3.500 22-3.500 31 1.500-8-1-22-1.500-31-1.500Z" fill="#0b1016"/>`);
+    if (f.buds) p.push('<path d="M17 31C15 13 49 13 47 31" fill="none" stroke="#14181d" stroke-width="2.600"/><rect x="15" y="27" width="5.500" height="10" rx="2.700" fill="#14181d"/><rect x="43.500" y="27" width="5.500" height="10" rx="2.700" fill="#14181d"/>');
+    if (f.hoops) p.push('<g fill="none" stroke="#e0a52e" stroke-width="1.600"><circle cx="19.500" cy="39" r="3"/><circle cx="44.500" cy="39" r="3"/></g>');
     if (f.scarf) p.push(`<path d="M17.500 27C17 15 24 11 32 11s15 4 14.500 16c-4-6-9-8-14.500-8s-10.500 2-14.500 8Z" fill="${f.scarf}"/>`);
     if (f.cap) p.push(`<path d="M19 27v6M45 27v6" stroke="${f.hair}" stroke-width="3"/><path d="M18 25C17 13 23 8 32 8s15 5 14 17c-8-3.500-20-3.500-28 0Z" fill="#fbf8f0"/><path d="M18 25c8-3.500 20-3.500 28 0" fill="none" stroke="#d8d0bf" stroke-width="1.500"/>`);
     p.push('<g fill="#231a15"><circle cx="27" cy="30.500" r="1.500"/><circle cx="37" cy="30.500" r="1.500"/></g>');

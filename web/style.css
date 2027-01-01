@@ -136,16 +136,22 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; 
 #status { flex: 1; color: var(--soft); line-height: 1.25; }
 #status.now { color: #fff; font-weight: 600; }
 #status.bad { color: var(--gold); }
-#hand { display: grid; grid-template-columns: repeat(var(--columns, 14), minmax(0, 78px)); justify-content: center; gap: 6px; padding: 14px 0 10px; }
-#hand { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#hand { --w: 74px; position: relative; height: calc(var(--w) * 1.42 + 46px); touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 #game button, #bar a { touch-action: manipulation; -webkit-user-select: none; user-select: none; }
-#hand .card { width: auto; height: auto; aspect-ratio: 1 / 1.42; min-height: 0; transition: transform .12s, box-shadow .12s; container-type: inline-size; }
-#hand .card b { font-size: 42cqw; }
-#hand .card.joker b { font-size: 23cqw; }
-#hand .card[aria-pressed="true"] { transform: translateY(-12px); box-shadow: 0 0 0 3px var(--gold), 0 8px 14px #0006; }
-#hand .card:disabled { opacity: .45; }
+#hand .card { position: absolute; left: calc(50% - var(--w) / 2); top: 26px; --up: 0px; transform: translate(calc(var(--x) + var(--px, 0px)), calc(var(--y) + var(--py, 0px))) rotate(var(--r)) translateY(var(--up)); transition: transform .2s cubic-bezier(.2, .8, .3, 1); box-shadow: 0 0 0 1px #0004, -2px 1px 5px #0005; }
+#hand .card[aria-pressed="true"] { --up: -24px; box-shadow: 0 0 0 3px var(--gold), 0 6px 12px #0006; }
+#hand .card:disabled { opacity: 1; filter: brightness(.6); }
+#hand .card b { top: 4%; left: 6%; font-size: calc(var(--w) * .31); }
+#hand .card i:not(.big) { left: 7%; right: auto; top: 27%; bottom: auto; width: 20%; }
+#hand .card .big { width: 46%; right: 10%; bottom: 8%; }
+#hand.close .ten b { letter-spacing: -.1em; font-size: calc(var(--w) * .27); top: 5%; left: 3%; }
+#hand .joker b { font-size: calc(var(--w) * .15); writing-mode: vertical-rl; text-orientation: upright; letter-spacing: -.1em; text-transform: uppercase; left: 7%; top: 6%; }
+#hand .joker i:not(.big) { display: none; } #hand .joker .big { width: 56%; right: 9%; bottom: 20%; }
 #hand.deal .card { animation: deal .3s backwards; animation-delay: calc(var(--i) * 28ms); }
-@keyframes deal { from { transform: translateY(-150px) rotate(12deg); opacity: 0; } }
+@keyframes deal { from { transform: translate(0, -160px) rotate(0); opacity: 0; } }
+#hand .touched[aria-pressed="false"] { --up: -12px; }
+@media (max-width: 859px) { #hand { margin-inline: -7px; } }
+@media (hover: hover) { #hand .card[aria-pressed="false"]:hover:not(:disabled) { --up: -9px; } }
 #buttons { display: flex; justify-content: center; gap: 10px; min-height: 50px; }
 .bubble { position: absolute; z-index: 3; top: 100%; left: 50%; transform: translate(-50%, 4px); width: max-content; max-width: 150px; padding: 6px 12px; border-radius: 12px; background: var(--ivory); color: var(--ink); font-size: 15px; font-weight: 600; line-height: 1.2; animation: pop .18s; }
 .bubble::before { content: ""; position: absolute; top: -5px; left: calc(50% - 6px); width: 12px; height: 12px; background: inherit; transform: rotate(45deg); }
@@ -154,8 +160,14 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; 
 #mine { position: relative; } #mine .bubble { top: auto; bottom: 100%; left: 0; transform: translateY(-6px); } #mine .bubble::before { top: auto; bottom: -5px; left: 15px; }
 @keyframes pop { from { opacity: 0; } }
 .seat .small { color: var(--gold); line-height: 1.1; font-size: 13px; }
-#clock { position: absolute; top: 0; left: 26px; right: 26px; height: 5px; border-radius: 3px; background: var(--gold); transform: scaleX(0); transform-origin: 0 50%; }
-@keyframes clock { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.time { position: absolute; z-index: 2; inset: -6px; border-radius: 50%; pointer-events: none; background: conic-gradient(var(--gold) calc(var(--part) * 360deg), #0006 0); -webkit-mask: radial-gradient(farthest-side, #0000 calc(100% - 6px), #000 calc(100% - 5px)); mask: radial-gradient(farthest-side, #0000 calc(100% - 6px), #000 calc(100% - 5px)); }
+.secs { position: absolute; z-index: 3; left: 50%; bottom: -1px; transform: translateX(-50%); min-width: 30px; padding: 1px 7px; border-radius: 12px; background: var(--gold); color: var(--ink); font-size: 15px; font-weight: 800; line-height: 1.35; text-align: center; font-variant-numeric: tabular-nums; }
+.hurry .time { background: conic-gradient(#ff5a4d calc(var(--part) * 360deg), #0006 0); } .hurry .secs { background: #ff5a4d; animation: beat 1s infinite; }
+@keyframes beat { 50% { transform: translateX(-50%) scale(1.18); } }
+.timed .avatar { box-shadow: none !important; border-color: var(--ivory) !important; }
+.seat.timed .dots, .seat.timed + .x { visibility: hidden; }
+#mine .pic { flex: none; }
+.befriend { position: absolute; z-index: 4; left: -12px; top: -12px; width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; font-size: 0; } .befriend::before { content: "+"; width: 24px; height: 24px; border-radius: 50%; background: var(--gold); color: var(--ink); font-size: 20px; line-height: 23px; }
 #buttons button { flex: 1; max-width: 220px; min-height: 50px; }
 
 /* Dialogs on the table */
@@ -194,12 +206,19 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; 
 #plus { display: grid; gap: 12px; margin-bottom: 28px; padding: 38px 18px 14px; border-radius: 10px; color: #fff; background: #14110f var(--crown) 0 0 / 22px 22px repeat-x; }
 .packs { margin-top: 12px; }
 
+/* Friends */
+#friends-body { display: grid; gap: 12px; } #friends-body h2 { margin-top: 14px; }
+.people { display: grid; gap: 10px; } .people li { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 12px; align-items: center; } .people .avatar { width: 46px; height: 46px; } .people b { display: block; overflow: hidden; text-overflow: ellipsis; } .people .small { color: #5d544b; } .people .on { color: #16673f; font-weight: 600; }
+.people .acts { display: flex; gap: 6px; } .people button { min-height: 44px; padding: 6px 13px; } .people .off .avatar { opacity: .55; }
+.code.small-code { font-size: 36px; letter-spacing: .04em; }
+#bar a { position: relative; } #bar a[data-count]::after { content: attr(data-count); position: absolute; top: 3px; left: calc(50% + 7px); min-width: 19px; height: 19px; border-radius: 10px; background: #e0392b; color: #fff; font-size: 12px; line-height: 19px; text-align: center; }
+
 /* Online */
 .choices { display: grid; gap: 12px; margin: 4px 0; }
 .narrow .choice > div { background: #e9e1d1; } .narrow .choice input:checked + span, #setup .choice input:checked + span { background: var(--red); color: #fff; }
 #setup { display: grid; gap: 18px; } #setup .choice > div { background: #e9e1d1; }
 .narrow > label { font-weight: 600; margin-bottom: -8px; }
-.narrow form.join { display: flex; gap: 8px; } form.join input { flex: 1; } form.join button { flex: none; }
+.narrow form.join, form.join { display: flex; gap: 8px; } form.join input { flex: 1; } form.join button { flex: none; }
 .code-in { text-transform: uppercase; font-weight: 700; }
 .code { font: 400 52px/1 var(--title); text-align: center; padding: 8px 0; }
 .seats { display: grid; gap: 8px; } .seats li { display: flex; align-items: center; gap: 12px; } .seats b { flex: 1; } .seats .free { color: #5d544b; } .seats .free .avatar { background: #e9e1d1; border: 2px dashed #a59a88; }
@@ -309,10 +328,8 @@ tr.me td { background: #f3e6c4; }
   #middle { padding-top: 96px; }
   #played .card, #under .card { --w: 84px; } #played { min-height: 119px; }
 }
-@media (min-width: 860px) and (max-height: 760px) { #hand { grid-template-columns: repeat(var(--columns, 14), minmax(0, 64px)); } #middle { padding-top: 76px; } #played .card, #under .card { --w: 64px; } #played { min-height: 91px; } }
+@media (min-width: 860px) and (max-height: 760px) { #middle { padding-top: 76px; } #played .card, #under .card { --w: 64px; } #played { min-height: 91px; } }
 @media (max-width: 640px) {
-  #hand { gap: 10px 5px; padding-top: 12px; }
-  #hand .card { aspect-ratio: 1 / 1.3; }
   .bar { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

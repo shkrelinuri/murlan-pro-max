@@ -31,12 +31,14 @@ const Hand = (() => {
     const node = event.target.closest(".card");
     if (!node || node.disabled || event.button) return;
     touch = { x: event.clientX, y: event.clientY, id: node.dataset.id, kind: null, on: !picked.includes(node.dataset.id), before: picked };
+    node.classList.add("touched"); // shows which card is under the finger
   });
   addEventListener("pointermove", (event) => {
     if (!touch) return;
     const dx = event.clientX - touch.x, dy = event.clientY - touch.y;
     if (!touch.kind) {
       if (Math.hypot(dx, dy) < 12) return;
+      unmark();
       touch.kind = -dy > Math.abs(dx) ? "push" : Math.abs(dx) > Math.abs(dy) && !isSwapping() ? "slide" : "none";
       message = "";
       if (touch.kind === "push" && touch.on) { picked = isSwapping() ? [touch.id] : [...picked, ...(wanted(cardOf(touch.id), match.players[ME].hand.filter((x) => x.value === cardOf(touch.id).value).map((x) => x.id)) || [touch.id])]; drawPicked(); }
@@ -44,9 +46,11 @@ const Hand = (() => {
     if (touch.kind === "slide") {
       for (const id of [touch.id, under(event)?.dataset.id]) if (id && picked.includes(id) !== touch.on) { picked = touch.on ? [...picked, id] : picked.filter((x) => x !== id); drawPicked(); }
     }
-    if (touch.kind === "push") for (const n of all()) if (picked.includes(n.dataset.id)) { n.style.transition = "none"; n.style.transform = `translate(${dx}px, ${Math.min(0, dy) - 12}px)`; }
+    if (touch.kind === "push") for (const n of all()) if (picked.includes(n.dataset.id)) { n.style.transition = "none"; n.style.setProperty("--px", `${dx}px`); n.style.setProperty("--py", `${Math.min(0, dy)}px`); }
   });
+  const unmark = () => { for (const n of all()) n.classList.remove("touched"); };
   function drop(event) {
+    unmark();
     if (!touch) return;
     const { kind, y, before } = touch;
     touch = null;
@@ -61,10 +65,32 @@ const Hand = (() => {
     letGo();
     drawPicked();
   }
-  const letGo = () => { for (const n of all()) { n.style.transition = ""; n.style.transform = ""; } };
+  const letGo = () => { for (const n of all()) { n.style.transition = ""; n.style.removeProperty("--px"); n.style.removeProperty("--py"); } };
   addEventListener("pointerup", drop);
   addEventListener("pointercancel", drop);
   $("hand").addEventListener("dragstart", (event) => event.preventDefault());
+
+  // Everything in one line, overlapping and slightly curved, like cards held in a hand.
+  function fan() {
+    const list = all(), n = list.length;
+    if (!n) return;
+    const room = $("hand").clientWidth, wide = innerWidth >= 860;
+    const w = wide ? 96 : Math.min(74, room * 0.185);
+    const turn = Math.min(wide ? 26 : 22, n * 2.4) / Math.max(1, n - 1);
+    const edge = w * 0.16; // turned cards stick out at both ends
+    const step = n > 1 ? Math.min(w * 0.62, (room - w - edge * 2) / (n - 1)) : 0;
+    $("hand").style.setProperty("--w", `${w}px`);
+    $("hand").classList.toggle("close", step < w * 0.34);
+    list.forEach((node, i) => {
+      const from = i - (n - 1) / 2;
+      const r = from * turn;
+      node.style.setProperty("--x", `${from * step}px`);
+      // The ends hang lower, as on a circle.
+      node.style.setProperty("--y", `${(Math.abs(from) ** 2) * step * Math.sin((turn * Math.PI) / 180) * 0.5}px`);
+      node.style.setProperty("--r", `${r}deg`);
+      node.style.setProperty("--i", i);
+    });
+  }
 
   const places = () => new Map(all().map((n) => [n.dataset.id, n.getBoundingClientRect()]));
   function slide(node, from, time) {
@@ -72,12 +98,7 @@ const Hand = (() => {
     if (!to.width || !from.width) return;
     const x = from.left + from.width / 2 - to.left - to.width / 2, y = from.top + from.height / 2 - to.top - to.height / 2;
     if (Math.hypot(x, y) < 2) return;
-    node.animate([{ transform: `translate(${x}px, ${y}px) scale(${from.width / to.width})` }, { transform: "none" }], { duration: time, easing: "cubic-bezier(.2, .8, .3, 1)" });
-  }
-  // The cards left in the hand close the gap.
-  function settle(before) {
-    if (still() || !before.size) return;
-    for (const n of all()) { const from = before.get(n.dataset.id); if (from) slide(n, from, 200); }
+    node.animate([{ transform: `translate(${x}px, ${y}px) scale(${$("hand").firstElementChild.offsetWidth / node.offsetWidth})` }, { transform: "none" }], { duration: time, easing: "cubic-bezier(.2, .8, .3, 1)" });
   }
   // Your cards go from your hand to the table. Runs before the hand is drawn again, so they are still there.
   function fly() {
@@ -88,7 +109,7 @@ const Hand = (() => {
     for (const n of cards) slide(n, from.get(n.dataset.id), 260);
     return true;
   }
-  return { tap, places, settle, fly };
+  return { tap, fan, fly };
 })();
 
 // ---------- how the hand was played

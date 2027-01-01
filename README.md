@@ -19,7 +19,8 @@ The Albanian card game, for the browser, Android and iPhone. In Albanian and Eng
 - Lessons: six short hands that teach the game
 - Daily tasks, ranks and badges, and coins that buy card backs, tables and faces. Coins never touch the cards, and there is nothing to bet on
 - Says why a move isn't allowed, gives hints, counts the cards still out, and skips to the end once you are out
-- Online tables with a code for friends, or with whoever is waiting. Works, but needs the server running somewhere
+- Online tables with a code for friends, or with whoever is waiting, with 10, 20 or 30 seconds for a turn
+- Friends: add someone with their code or from the table, see who is online and invite them. Works, but needs the server running somewhere
 - Works without internet and keeps the match when you close it
 
 ## Accounts
@@ -52,6 +53,10 @@ An equal player averages 1.5 points a hand. Over 300 hands against three medium 
 
 The server holds all the cards and checks every move. A player only ever receives their own hand. Whoever drops out is played by the computer until they come back. There is no open chat, only ready-made phrases.
 
+Friends work without a database. A player has a secret key on their device, and their friend code is made from it. Each device keeps its own list, and two players only see each other when both lists agree.
+
+`preview/demo.js` is a pretend server that runs inside the page, to look at online play without starting one.
+
 ## Code
 
 ```
@@ -59,6 +64,7 @@ web/js/rules.js     combinations and what beats what
 web/js/game.js      turns, going out, teams, the swap and points
 web/js/bot.js       the computer players
 web/js/room.js      one online table, used by the server
+web/js/lobby.js     who is connected, friends and tables, used by the server
 web/js/economy.js   coins, the shop, tasks and the hand of the day
 web/js/cup.js       the cup and the opponents
 web/js/hand.js      picking and moving cards, and looking back at a hand
@@ -67,7 +73,8 @@ web/js/account.js   logging in, and saving for guests and accounts
 web/js/payments.js  where paid items will be connected
 web/js/app.js       the table, profile and options
 web/js/screens.js   home, shop, lessons
-web/js/online.js    the player's side of online play
+web/js/online.js    the player's side of online play, with the clock
+web/js/friends.js   the friends screen
 web/js/art.js       suits, faces and the woven card backs
 web/test/           tests, including whole matches played by the computer
 online/             the online server

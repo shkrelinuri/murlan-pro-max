@@ -1,9 +1,9 @@
 // The cup: three matches in a row against other opponents each time. The first two send on the best two players, the final has to be won.
 const Cup = (() => {
   const PEOPLE = [
-    { name: "Agimi", avatar: 0, nerve: 0 }, { name: "Drita", avatar: 1, nerve: -0.12 }, { name: "Besniku", avatar: 2, nerve: 0.15 }, { name: "Xhevdeti", avatar: 3, nerve: -0.15 },
-    { name: "Teuta", avatar: 4, nerve: 0.12 }, { name: "Liria", avatar: 6, nerve: 0 }, { name: "Genti", avatar: 7, nerve: 0.08 }, { name: "Hatixhja", avatar: 8, nerve: -0.1 },
-    { name: "Luani", avatar: 9, nerve: 0.18 }, { name: "Mira", avatar: 10, nerve: -0.05 },
+    { name: "Noel", avatar: 12, nerve: 0 }, { name: "Ajla", avatar: 1, nerve: -0.12 }, { name: "Ergi", avatar: 2, nerve: 0.15 }, { name: "Klea", avatar: 13, nerve: -0.15 },
+    { name: "Melisa", avatar: 15, nerve: 0.12 }, { name: "Dea", avatar: 6, nerve: 0 }, { name: "Enes", avatar: 7, nerve: 0.08 }, { name: "Kevin", avatar: 14, nerve: -0.1 },
+    { name: "Rei", avatar: 9, nerve: 0.18 }, { name: "Amara", avatar: 10, nerve: -0.05 },
   ];
   const ROUNDS = [{ level: "easy", through: 2 }, { level: "medium", through: 2 }, { level: "hard", through: 1 }];
   const TARGET = 11;

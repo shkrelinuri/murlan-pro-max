@@ -4,7 +4,7 @@ const Economy = (() => {
   const SHOP = {
     back: { red: 0, blue: 0, green: 120, black: 200, sea: 300, plum: 300, gold: 500, crown: "plus" },
     table: { green: 0, red: 0, blue: 120, night: 200, wood: 350, crown: "plus" },
-    face: { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 250, 9: 250, 10: 400, 11: "plus" },
+    face: { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 250, 9: 250, 12: 0, 13: 0, 14: 0, 15: 0, 10: 400, 11: "plus" },
   };
   const TASKS = {
     hands: { goal: 5, coins: 20 }, first: { goal: 2, coins: 30 }, won: { goal: 1, coins: 40 }, points: { goal: 10, coins: 25 },
