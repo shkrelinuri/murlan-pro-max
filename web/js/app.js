@@ -2,17 +2,17 @@ const $ = (id) => document.getElementById(id);
 const ME = 0;
 const BOTS = ["Agimi", "Drita", "Besniku"];
 const DELAY = { slow: 1700, normal: 950, fast: 350 };
-const SCREENS = ["home", "game", "login", "profile", "options", "rules", "solo", "online", "shop", "learn", "about"];
+const SCREENS = ["home", "game", "login", "profile", "options", "rules", "solo", "online", "shop", "learn", "about", "cup"];
 const WITH_BAR = ["home", "shop", "profile", "options"];
 const DEFAULTS = {
   lang: (navigator.language || "").startsWith("en") ? "en" : "sq", level: "medium", speed: "normal", target: 21, swap: true,
-  table: "green", back: "red", fourColours: false, strongFirst: false, autoPass: false, chatter: true, teams: false, sound: true, vibrate: true,
+  table: "green", back: "red", fourColours: false, strongFirst: false, autoPass: false, chatter: true, smart: true, teams: false, sound: true, vibrate: true,
 };
 
 let options, stats, profile, wallet;
 let match; // the match on the table
 let solo; // the saved match against the computer
-let mode = "solo"; // solo, daily or online
+let mode = "solo"; // solo, daily, cup or online
 let earned = 0;
 let wasGame = false;
 const bubbles = [null, null, null, null];
@@ -29,6 +29,7 @@ let chosenFace = 0;
 function loadPlayer() {
   if (Online.room()) Online.leave();
   const data = Account.load();
+  profile = { name: "", avatar: 5, ...data.profile };
   options = { ...DEFAULTS, ...data.options };
   stats = Stats.fill(data.stats);
   solo = match = data.match || newMatch();
@@ -36,7 +37,6 @@ function loadPlayer() {
   wallet = Economy.today(Economy.fill(data.wallet));
   // Looks chosen before there was a shop stay yours.
   if (!data.wallet) for (const kind of ["back", "table"]) if (typeof Economy.price(kind, options[kind]) === "number" && !Economy.owns(wallet, kind, options[kind])) wallet.owned.push(`${kind}:${options[kind]}`);
-  profile = { name: "", avatar: 5, ...data.profile };
   picked = [];
   message = "";
   under = null;
@@ -45,15 +45,18 @@ function loadPlayer() {
 function save() {
   if (mode === "solo") solo = match;
   if (mode === "daily") wallet.daily = { ...wallet.daily, match };
+  if (mode === "cup" && wallet.cup) wallet.cup = { ...wallet.cup, match };
   return Account.save({ options, stats, match: solo, profile, wallet });
 }
-function newMatch() { return Game.start({ target: Number(options.target), swap: options.swap, teams: options.teams }); }
+function newMatch() { return { ...Game.start({ target: Number(options.target), swap: options.swap, teams: options.teams }), cast: Cup.cast(3, profile?.avatar) }; }
+const levelNow = () => (mode === "solo" ? options.level : mode === "cup" ? Cup.ROUNDS[wallet.cup.round].level : "medium");
 
 const t = () => TEXT[options.lang];
-const nameOf = (seat) => (seat === ME ? t().you : mode === "online" ? Online.seat(seat)?.name || t().guest : BOTS[seat - 1]);
+const nameOf = (seat) => (seat === ME ? t().you : mode === "online" ? Online.seat(seat)?.name || t().guest : match.cast?.[seat - 1].name || BOTS[seat - 1]);
 const faceOf = (seat) => {
   if (seat === ME) return profile.avatar;
   if (mode === "online") return Online.seat(seat)?.avatar ?? 5;
+  if (match.cast && match.cast[seat - 1].avatar !== profile.avatar) return match.cast[seat - 1].avatar;
   // The computer players never wear the same face as you.
   const own = [0, 1, 2];
   return own[seat - 1] === profile.avatar ? [3, 6, 7][seat - 1] : own[seat - 1];
@@ -76,6 +79,7 @@ const short = (c) => (isJoker(c) ? words(c) : Rules.name(c.value) + SIGNS[c.suit
 function cardNode(c, tag = "span") {
   const kind = isJoker(c) ? `joker ${c.value === Rules.RED_JOKER ? "RJ" : "BJ"}` : c.suit;
   const node = make(tag, { className: `card ${kind}` }, make("b", { textContent: isJoker(c) ? "Joker" : Rules.name(c.value) }), make("i", { innerHTML: Art.suit(c.suit) }));
+  node.dataset.id = c.id;
   node.setAttribute("aria-label", words(c));
   if (tag === "span") node.setAttribute("role", "img");
   return node;
@@ -119,6 +123,7 @@ function ask(text, yes, no, danger = false) {
 function show(name) {
   screen = SCREENS.includes(name) ? name : "home";
   if (screen === "login" && Account.loggedIn()) screen = "profile";
+  if (mode === "cupEnd" && screen !== "game") { mode = "solo"; match = solo; }
   for (const id of SCREENS) $(id).hidden = id !== screen;
   $("bar").hidden = !WITH_BAR.includes(screen);
   document.body.classList.toggle("barred", WITH_BAR.includes(screen));
@@ -149,7 +154,7 @@ function look() {
 
 function drawScreen() {
   look();
-  ({ home: drawHome, game: draw, login: drawLogin, profile: drawProfile, options: drawOptions, rules: drawRules, solo: drawSolo, online: drawOnline, shop: drawShop, learn: drawLearn, about: drawAbout })[screen]();
+  ({ home: drawHome, game: draw, login: drawLogin, profile: drawProfile, options: drawOptions, rules: drawRules, solo: drawSolo, online: drawOnline, shop: drawShop, learn: drawLearn, about: drawAbout, cup: drawCup })[screen]();
 }
 
 const choice = (key, list) => {
@@ -307,6 +312,7 @@ function drawOptions() {
     head("game"),
     choice("level", Object.entries(t().levels)),
     choice("speed", Object.entries(t().speeds)),
+    toggle("smart", t().smart, t().smartNote),
     toggle("autoPass", t().autoPass),
     toggle("chatter", t().chatter),
     head("look"),
@@ -328,7 +334,7 @@ function drawRules() {
 
 function draw() {
   const teams = match.settings.teams;
-  $("target").textContent = mode === "daily" ? t().daily : teams ? t().teamScore(Game.total(match, 0), Game.total(match, 1), match.target) : t().to(match.target);
+  $("target").textContent = mode === "daily" ? t().daily : mode === "cup" ? `${t().cup}: ${t().cupRounds[wallet.cup.round].toLowerCase()}` : teams ? t().teamScore(Game.total(match, 0), Game.total(match, 1), match.target) : t().to(match.target);
 
   $("others").replaceChildren(...[1, 2, 3].map((seat) => {
     const p = match.players[seat];
@@ -375,7 +381,7 @@ function drawPlayed() {
     $("played").style.setProperty("--x", x);
     $("played").style.setProperty("--y", y);
     void $("played").offsetWidth;
-    $("played").classList.add("fresh");
+    if (match.by !== ME || !Hand.fly()) $("played").classList.add("fresh");
   }
   drawnTable = key;
 }
@@ -406,6 +412,7 @@ function drawHand() {
   const allowed = swapping ? Game.returnable(match).map((c) => c.id) : null;
   const hand = options.strongFirst ? [...match.players[ME].hand].reverse() : match.players[ME].hand;
   $("hand").style.setProperty("--columns", innerWidth <= 640 ? (hand.length > 14 ? 8 : 7) : Math.max(1, hand.length));
+  const before = Hand.places();
   $("hand").replaceChildren(...hand.map((c, i) => {
     const node = cardNode(c, "button");
     node.type = "button";
@@ -413,17 +420,13 @@ function drawHand() {
     node.style.setProperty("--i", i);
     node.setAttribute("aria-pressed", picked.includes(c.id));
     node.disabled = swapping && !allowed.includes(c.id);
-    node.onclick = () => {
-      picked = picked.includes(c.id) ? picked.filter((id) => id !== c.id) : isSwapping() ? [c.id] : [...picked, c.id];
-      message = "";
-      drawPicked();
-    };
+    node.onclick = () => Hand.tap(c);
     return node;
   }));
   const round = `${match.round}/${match.players.map((p) => p.score).join()}`;
   const fresh = !match.used.length && round !== dealtRound;
   $("hand").classList.toggle("deal", fresh);
-  if (fresh) { dealtRound = round; sound("deal"); }
+  if (fresh) { dealtRound = round; sound("deal"); } else Hand.settle(before);
   drawPicked();
 }
 
@@ -465,20 +468,22 @@ function showEnd() {
   const team = match.settings.teams;
   $("end-title").textContent = !over ? t().handOver(match.round) : match.winners.length > 1 ? t().tie(match.winners.map(nameOf).join(", ")) : match.winners[0] === ME ? t().won : t().lost(nameOf(match.winners[0]));
   if (over && team) $("end-title").textContent = match.winners.includes(ME) ? t().won : t().lost(match.winners.map(nameOf).join(", "));
+  if (mode === "cupEnd") $("end-title").textContent = { won: t().cupWon, lost: t().cupLost, ready: t().cupThrough }[wallet.cup.state];
   if (daily) $("end-title").textContent = t().dailyEnd(t().place(match.out.indexOf(ME)).toLowerCase());
   $("end-note").textContent = daily ? t().dailyStreak(wallet.streak) : match.raised ? t().raised(match.target) : team ? t().teamScore(Game.total(match, 0), Game.total(match, 1), match.target) : "";
   $("earned").innerHTML = Art.coin;
   $("earned").append(`+${earned}`);
+  $("open-review").hidden = !match.dealt || !match.log;
   $("end-share").hidden = !daily;
   $("next").hidden = daily;
   $("next").disabled = false;
   $("scores").replaceChildren(
     make("tr", {}, ...[t().player, t().points, t().total].map((x) => make("th", { textContent: x }))),
     ...match.out.map((seat, place) => make("tr", { className: seat === ME ? "me" : "" }, make("td", {}, avatar(faceOf(seat)), nameOf(seat)), make("td", { textContent: `+${Game.POINTS[place]}` }), make("td", { textContent: match.players[seat].score }))));
-  $("next").textContent = over ? (mode === "online" ? t().toTable : t().again) : t().next;
+  $("next").textContent = over ? (mode === "online" ? t().toTable : mode === "cupEnd" ? t().cupToCup : t().again) : t().next;
   if ($("end").open) return;
   $("end").showModal();
-  if (over && match.winners.includes(ME)) { celebrate(); sound("win"); buzz(true); }
+  if (over && match.winners.includes(ME) && !(mode === "cupEnd" && wallet.cup.state === "lost")) { celebrate(); sound("win"); buzz(true); }
 }
 
 // ---------- playing
@@ -523,14 +528,26 @@ function moved(seat, play, old) {
 function settle() {
   const points = Game.POINTS[match.out.indexOf(ME)];
   const won = match.phase === "over" && match.winners.includes(ME);
-  stats = Stats.hand(stats, match, ME, mode === "solo" ? options.level : mode, Game.POINTS);
+  stats = Stats.hand(stats, match, ME, levelNow(), Game.POINTS);
   const before = wallet.coins;
-  wallet.coins += Economy.forHand(points) + (won ? Economy.forWin(mode === "solo" ? options.level : "medium") : 0);
+  wallet.coins += Economy.forHand(points) + (won ? Economy.forWin(levelNow()) : 0);
   pay({ hands: 1, points, first: match.out[0] === ME ? 1 : 0, won: won ? 1 : 0, daily: mode === "daily" ? 1 : 0 });
   if (mode === "daily") wallet = Economy.finishDaily(wallet, match.out.indexOf(ME), wallet.daily.day).wallet;
+  if (mode === "cup" && match.phase === "over") {
+    playedRound = wallet.cup.round;
+    wallet.cup = Cup.finish(wallet.cup, match);
+    if (wallet.cup.state === "won") {
+      const day = Economy.dayOf();
+      wallet.coins += wallet.cupDay === day ? Cup.PRIZE.again : Cup.PRIZE.first;
+      wallet.cupDay = day;
+      stats = { ...stats, cups: stats.cups + 1 };
+    }
+    mode = "cupEnd";
+  }
   earned = wallet.coins - before;
 }
 
+let playedRound = 0;
 const talking = [];
 function say(seat, phrase) {
   bubbles[seat] = t().phrases[phrase];
@@ -556,7 +573,7 @@ function run() {
   const wait = match.out.includes(ME) ? Math.min(300, DELAY[options.speed]) : DELAY[options.speed];
   timer = setTimeout(() => {
     const seat = match.turn;
-    const ids = Bot.choose(Game.seen(match, seat), options.level);
+    const ids = Bot.choose(Game.seen(match, seat), levelNow(), undefined, undefined, match.cast?.[seat - 1].nerve);
     go(ids ? Game.play(match, seat, ids) : Game.pass(match, seat));
   }, wait);
 }
@@ -588,8 +605,10 @@ $("skip").addEventListener("click", () => {
 $("next").addEventListener("click", () => {
   if (mode === "online") { Online.next(); return; }
   $("end").close();
+  if (mode === "cupEnd") { goTo("cup"); return; }
   go(match.phase === "over" ? newMatch() : Game.deal(match));
 });
+$("open-review").addEventListener("click", () => { drawReview(); $("review").showModal(); $("review").scrollTop = 0; });
 $("end-home").addEventListener("click", () => (mode === "online" ? leaveGame() : goTo("home")));
 $("end-share").addEventListener("click", () => shareDaily());
 $("end").addEventListener("cancel", (event) => event.preventDefault());
@@ -628,7 +647,7 @@ async function leaveGame() {
 $("game-back").addEventListener("click", leaveGame);
 $("menu-leave").addEventListener("click", () => { $("menu").close(); leaveGame(); });
 document.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
-for (const id of ["menu", "say"]) $(id).addEventListener("click", (event) => { if (event.target === $(id)) $(id).close(); });
+for (const id of ["menu", "say", "review"]) $(id).addEventListener("click", (event) => { if (event.target === $(id)) $(id).close(); });
 
 
 // Keyboard: Enter plays, P passes, H hints. Enter on a card still picks that card.

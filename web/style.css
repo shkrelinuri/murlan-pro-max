@@ -11,7 +11,7 @@
 * { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
 html { background: var(--ground); color-scheme: light; }
-body { margin: 0; background: var(--ground); color: #fff; font: 16px/1.45 Archivo, "Segoe UI", system-ui, sans-serif; overflow-x: clip; }
+body { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; overscroll-behavior-y: none; margin: 0; background: var(--ground); color: #fff; font: 16px/1.45 Archivo, "Segoe UI", system-ui, sans-serif; overflow-x: clip; }
 h1, h2, p, dl, dd, ul, ol, fieldset { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
 h1, h2 { font-family: var(--title); font-weight: 400; line-height: 1.1; }
@@ -62,6 +62,7 @@ button:not(:disabled):active, .button:active { transform: translateY(1px); }
 .chip .coin { margin: 0; }
 .two { flex-direction: column; line-height: 1.25; padding-block: 9px; }
 .two span { font-size: 14px; font-weight: 500; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .pair > * { padding-inline: 8px; text-align: center; justify-content: flex-start; }
 #daily:disabled { opacity: 1; border-color: var(--line); color: var(--soft); }
 .button.big { border-color: #fff9; } .button.big.main { border-color: var(--gold); }
 #tasks { display: grid; gap: 12px; }
@@ -136,6 +137,8 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; 
 #status.now { color: #fff; font-weight: 600; }
 #status.bad { color: var(--gold); }
 #hand { display: grid; grid-template-columns: repeat(var(--columns, 14), minmax(0, 78px)); justify-content: center; gap: 6px; padding: 14px 0 10px; }
+#hand { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#game button, #bar a { touch-action: manipulation; -webkit-user-select: none; user-select: none; }
 #hand .card { width: auto; height: auto; aspect-ratio: 1 / 1.42; min-height: 0; transition: transform .12s, box-shadow .12s; container-type: inline-size; }
 #hand .card b { font-size: 42cqw; }
 #hand .card.joker b { font-size: 23cqw; }
@@ -162,7 +165,23 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; 
 #counter b { font-size: 18px; } #counter span { font-size: 14px; }
 #counter .gone { background: #eee8dc; color: #8b8175; }
 #phrases { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-#earned { margin-bottom: 16px; font-weight: 700; font-size: 18px; }
+.earned-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; } #open-review { text-decoration: underline; text-underline-offset: 4px; }
+#earned { font-weight: 700; font-size: 18px; }
+
+/* Looking back at a hand */
+#review-body h3 { margin: 18px 0 8px; font-size: 18px; } #review .big { margin-top: 18px; position: sticky; bottom: 0; box-shadow: 0 14px 0 10px var(--ivory); }
+.card.mini { --w: 25px; display: inline-block; height: 34px; } .mini b { font-size: 14px; left: 3px; top: 2px; } .mini i { width: 12px; right: 3px; bottom: 3px; } .mini.joker b { font-size: 7px; } .mini.joker i { width: 15px; right: 5px; bottom: 5px; }
+.minis { display: flex; flex-wrap: wrap; gap: 3px; }
+.dealt { display: grid; gap: 12px; } .dealt li { display: flex; gap: 10px; } .dealt .avatar { width: 36px; height: 36px; } .dealt b { display: block; margin-bottom: 3px; }
+.tricks li { padding: 9px 0; border-bottom: 1px solid #ddd5c6; display: grid; gap: 5px; } .tricks p { display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: center; } .tricks .passed { color: #5d544b; } .tricks .passed b { font-weight: 500; }
+
+/* The cup */
+.rounds { display: grid; margin: 18px 0; }
+.rounds > li { position: relative; padding: 0 0 22px 38px; color: #5d544b; }
+.rounds > li::before { content: ""; position: absolute; left: 4px; top: 3px; width: 17px; height: 17px; background: #e4dccb; transform: rotate(45deg); border-radius: 3px; }
+.rounds > li:not(:last-child)::after { content: ""; position: absolute; left: 11px; top: 28px; bottom: 4px; width: 3px; background: #e4dccb; }
+.rounds .done::before, .rounds .now::before { background: var(--red); } .rounds .done::after { background: var(--red); } .rounds .now, .rounds .done { color: var(--ink); } .rounds .out::before { background: var(--ink); }
+.rounds ul { display: grid; gap: 8px; margin-top: 10px; } .rounds ul li { display: flex; align-items: center; gap: 10px; } .rounds ul .avatar { width: 40px; height: 40px; } .rounds ul .small { margin-left: auto; text-align: right; }
 
 /* Shop */
 #shop-body > p, #about-body > p { margin-bottom: 18px; } #about-body > .small { margin: 16px 0 0; }

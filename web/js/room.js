@@ -140,8 +140,10 @@ const Room = (() => {
       const m = JSON.parse(JSON.stringify(room.match));
       const swap = m.swap && { ...m.swap, winner: turn(m.swap.winner), loser: turn(m.swap.loser) };
       if (swap && !swap.jokers && ![swap.winner, swap.loser].includes(0)) { swap.given = null; swap.back = null; }
+      // How the hand was dealt is only shown once it is over.
+      const finished = m.phase === "end" || m.phase === "over";
       out.match = {
-        ...m, swap, players: round(m.players).map((p, i) => (i ? { score: p.score, hand: p.hand.map(() => null) } : p)),
+        ...m, swap, dealt: finished ? round(m.dealt) : null, log: m.log.map((move) => move && { ...move, seat: turn(move.seat) }), players: round(m.players).map((p, i) => (i ? { score: p.score, hand: p.hand.map(() => null) } : p)),
         turn: turn(m.turn), by: turn(m.by), dealer: turn(m.dealer), passed: m.passed.map(turn), out: m.out.map(turn), winners: m.winners.map(turn), last: round(m.last),
       };
       return out;

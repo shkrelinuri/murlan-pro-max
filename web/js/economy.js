@@ -28,7 +28,7 @@ const Economy = (() => {
     };
   }
 
-  const fill = (old = {}) => ({ coins: 0, owned: [], plus: false, tasks: null, daily: null, streak: 0, lastDay: "", learned: false, ...old });
+  const fill = (old = {}) => ({ coins: 0, owned: [], plus: false, tasks: null, daily: null, streak: 0, lastDay: "", learned: false, cup: null, cupDay: "", ...old });
 
   const price = (kind, id) => SHOP[kind][id];
   function owns(wallet, kind, id) {

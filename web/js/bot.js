@@ -68,7 +68,7 @@ const Bot = (() => {
   }
 
   // A sensible move from rules of thumb. Returns null to pass.
-  function think(n, table, counts, seat, rest) {
+  function think(n, table, counts, seat, rest, nerve = 0) {
     const options = moves(n, table);
     if (!options.length) return null;
     const mine = total(n);
@@ -78,7 +78,7 @@ const Bot = (() => {
     const fewest = Math.min(...others);
     const danger = fewest <= 1 ? 1.5 : fewest <= 3 ? 0.8 : fewest <= 5 ? 0.35 : 0;
 
-    let best = null, bestScore = table ? cost(n) + 0.12 + danger * 0.35 : Infinity;
+    let best = null, bestScore = table ? cost(n) + 0.12 + nerve + danger * 0.35 : Infinity;
     for (const m of options) {
       const left = without(n, m);
       const sure = rest && mine - m.values.length <= 8 && unbeatable(m, rest);
@@ -178,7 +178,8 @@ const Bot = (() => {
   const same = (a, b) => a.kind === b.kind && a.size === b.size && a.top === b.top;
 
   // view comes from Game.seen(). Returns the ids to play, or null to pass.
-  function choose(view, level = "medium", random = Math.random, budget = { ms: 220, deals: 40 }) {
+  // nerve: above 0 spends strong cards sooner, below 0 holds on to them.
+  function choose(view, level = "medium", random = Math.random, budget = { ms: 220, deals: 40 }, nerve = 0) {
     const n = tally(view.hand);
     const table = view.table && R.read(view.table);
     const rest = tally(R.deck());
@@ -186,7 +187,7 @@ const Bot = (() => {
     let m;
     if (level === "hard") m = hard(view, n, table, view.counts, rest, random, budget);
     else if (view.mustOpen) m = moves(n, null).filter((o) => o.values.includes(3)).sort((a, b) => cost(without(n, a)) - cost(without(n, b)))[0];
-    else m = level === "easy" ? easy(n, table, random) : think(n, table, view.counts, view.seat, rest);
+    else m = level === "easy" ? easy(n, table, random) : think(n, table, view.counts, view.seat, rest, nerve);
     if (!m) return null;
     // Leave a partner's good play alone, unless this move takes you out.
     if (table && view.partner != null && view.by === view.partner && m.values.length < view.hand.length) {

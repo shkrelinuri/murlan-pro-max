@@ -36,7 +36,7 @@ const Game = (() => {
     for (const p of match.players) p.hand = [];
     shuffle(R.deck(), random).forEach((c, i) => match.players[(match.dealer + 1 + i) % 4].hand.push(c));
     for (const p of match.players) p.hand = R.sort(p.hand);
-    Object.assign(match, { phase: "play", table: null, by: null, passed: [], out: [], used: [], last: [null, null, null, null], mustOpen: false, swap: null, raised: false });
+    Object.assign(match, { phase: "play", table: null, by: null, passed: [], out: [], used: [], last: [null, null, null, null], mustOpen: false, swap: null, raised: false, log: [], dealt: match.players.map((p) => p.hand) });
 
     if (match.round === 1) {
       match.turn = match.players.findIndex((p) => p.hand.some((c) => c.id === OPENING));
@@ -77,6 +77,7 @@ const Game = (() => {
     match.players[winner].hand = match.players[winner].hand.filter((c) => c.id !== id);
     match.players[loser].hand = R.sort([...match.players[loser].hand, back]);
     match.swap.back = back;
+    match.dealt = match.players.map((p) => p.hand);
     match.phase = "play";
     return match;
   }
@@ -103,6 +104,7 @@ const Game = (() => {
     Object.assign(match, { table: cards, by: seat, mustOpen: false });
     match.used.push(...cards);
     match.last[seat] = cards;
+    match.log?.push({ seat, cards });
     if (!player.hand.length) match.out.push(seat);
     return next(match);
   }
@@ -113,6 +115,7 @@ const Game = (() => {
     const match = copy(old);
     match.passed.push(seat);
     match.last[seat] = "pass";
+    match.log?.push({ seat, cards: null });
     return next(match);
   }
 
@@ -129,6 +132,7 @@ const Game = (() => {
     // Everyone passed. The last one to play leads, or the next player if that one is out.
     let leader = match.by;
     while (!left.includes(leader)) leader = (leader + 1) % 4;
+    match.log?.push(null); // the table is cleared
     Object.assign(match, { turn: leader, table: null, passed: [], last: [null, null, null, null] });
     return match;
   }

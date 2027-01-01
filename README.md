@@ -11,6 +11,10 @@ The Albanian card game, for the browser, Android and iPhone. In Albanian and Eng
 - The full rules: singles, pairs, threes, fours, scales with a low or high ace, passing, going out, the card swap and matches to 11, 21, 31 and 51
 - Everyone alone, or two against two with a partner
 - Three levels of computer players
+- A cup: three rounds against new opponents, easy to hard, with a final to win
+- Ten opponents, some bold and some careful, all about as good as each other
+- After every hand, a look at how all the cards were dealt and every move
+- Slide across cards to pick several, tap twice for all of the same, push them up to play
 - A hand of the day, with the same cards for everyone
 - Lessons: six short hands that teach the game
 - Daily tasks, ranks and badges, and coins that buy card backs, tables and faces. Coins never touch the cards, and there is nothing to bet on
@@ -56,6 +60,8 @@ web/js/game.js      turns, going out, teams, the swap and points
 web/js/bot.js       the computer players
 web/js/room.js      one online table, used by the server
 web/js/economy.js   coins, the shop, tasks and the hand of the day
+web/js/cup.js       the cup and the opponents
+web/js/hand.js      picking and moving cards, and looking back at a hand
 web/js/stats.js     totals, ranks and badges
 web/js/account.js   logging in, and saving for guests and accounts
 web/js/payments.js  where paid items will be connected

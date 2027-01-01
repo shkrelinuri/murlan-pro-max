@@ -1,6 +1,6 @@
 // What the profile shows: totals, rank, badges and the last matches.
 const Stats = (() => {
-  const EMPTY = { matches: 0, won: 0, hands: 0, first: 0, points: 0, streak: 0, best: 0, hardWins: 0, fours: 0, longest: 0, swift: 0, history: [] };
+  const EMPTY = { matches: 0, won: 0, hands: 0, first: 0, points: 0, streak: 0, best: 0, hardWins: 0, fours: 0, longest: 0, swift: 0, cups: 0, history: [] };
   const RANKS = [0, 40, 120, 300, 700];
   const KEEP = 12;
 
@@ -39,7 +39,7 @@ const Stats = (() => {
     return { at, to, part: to ? (stats.points - from) / (to - from) : 1 };
   }
 
-  const GOALS = { won: 1, first: 10, best: 3, hardWins: 1, fours: 1, longest: 7, swift: 1, hands: 100 };
+  const GOALS = { won: 1, first: 10, best: 3, hardWins: 1, fours: 1, longest: 7, swift: 1, hands: 100, cups: 1 };
   const badges = (stats) => Object.entries(GOALS).map(([key, goal]) => ({ key, goal, have: Math.min(stats[key], goal), done: stats[key] >= goal }));
 
   return { fill, move, hand, rank, badges };

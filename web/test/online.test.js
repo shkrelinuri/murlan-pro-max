@@ -3,6 +3,7 @@ const assert = require("node:assert");
 const Room = require("../js/room.js");
 const Game = require("../js/game.js");
 const Bot = require("../js/bot.js");
+const Cup = require("../js/cup.js");
 const Economy = require("../js/economy.js");
 
 function table(options, seed = "x") {
@@ -82,4 +83,41 @@ test("coins: tasks pay once, and the shop never goes below zero", () => {
   assert.equal(Economy.buy(w, "back", "gold").error, "needCoins");
   assert.equal(Economy.buy(w, "back", "crown").error, "needPlus");
   assert.ok(Economy.owns(Economy.grant(w, { id: "plus" }), "back", "crown"));
+});
+
+test("nobody online learns how the cards were dealt before the hand is over", () => {
+  const room = table({});
+  room.start("a", 0);
+  assert.equal(room.view("a", 1).match.dealt, null);
+  let now = 0;
+  while (!["end", "over"].includes(room.state.match.phase)) { now += 30000; room.tick(now); assert.equal(Boolean(room.view("b", now).match.dealt), ["end", "over"].includes(room.state.match.phase)); }
+  const { dealt, log } = room.view("b", now).match;
+  assert.equal(dealt.flat().length, 54);
+  const mine = new Set(dealt[0].map((c) => c.id));
+  for (const move of log) if (move?.cards && move.seat === 0) assert.ok(move.cards.every((c) => mine.has(c.id)));
+});
+
+test("the cup: two rounds to get through, then a final to win", () => {
+  const over = (scores, winners) => ({ winners, players: scores.map((score) => ({ score })) });
+  let cup = Cup.start(0, Economy.seeded("cup"));
+  const names = cup.cast.flat();
+  assert.equal(new Set(names.map((p) => p.name)).size, 9);
+  assert.ok(names.every((p) => p.avatar !== 0));
+  assert.equal(Cup.finish(cup, over([5, 11, 6, 2], [1])).state, "lost");
+  cup = Cup.finish(cup, over([6, 11, 6, 2], [1]));
+  cup = Cup.finish(cup, over([11, 3, 6, 2], [0]));
+  assert.deepEqual([cup.round, cup.state], [2, "ready"]);
+  assert.equal(Cup.finish(cup, over([9, 11, 6, 2], [1])).state, "lost");
+  assert.equal(Cup.finish(cup, over([11, 9, 6, 2], [0])).state, "won");
+});
+
+test("bold and careful players are about as good as calm ones", () => {
+  const random = Economy.seeded("nerve");
+  const points = { 0.18: 0, "-0.15": 0 };
+  for (const nerve of Object.keys(points)) for (let i = 0; i < 300; i++) {
+    let m = Game.start({ target: 999 }, random);
+    while (m.phase === "play") { const ids = Bot.choose(Game.seen(m, m.turn), "medium", random, undefined, m.turn === 1 ? Number(nerve) : 0); m = ids ? Game.play(m, m.turn, ids) : Game.pass(m, m.turn); }
+    points[nerve] += m.players[1].score / 300;
+  }
+  for (const [nerve, average] of Object.entries(points)) assert.ok(average > 1.25 && average < 1.75, `${nerve}: ${average}`);
 });

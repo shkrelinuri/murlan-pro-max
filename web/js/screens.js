@@ -23,6 +23,7 @@ function drawHome() {
   $("go-online").hidden = !canOnline();
   $("go-learn").hidden = !fresh || wallet.learned;
   $("learn-link").hidden = !$("go-learn").hidden;
+  $("cup-note").textContent = wallet.cup && ["ready"].includes(wallet.cup.state) && (wallet.cup.round || wallet.cup.match) ? t().cupOn(wallet.cup.round + 1) : t().cupNew;
   const state = dailyState();
   $("daily").disabled = state === "done";
   $("daily-note").textContent = state === "done" ? t().dailyDone(t().place(wallet.daily.place), Economy.streak(wallet)) : state === "on" ? t().dailyOn : t().dailyNew;
@@ -47,6 +48,7 @@ $("daily").addEventListener("click", () => {
 // Puts a match on the table and opens it.
 function sitDown(how, next) {
   if (mode === "solo") solo = match;
+  if (mode === "cup") save();
   if (how !== "online" && Online.playing()) Online.leave();
   mode = how;
   match = next;
@@ -62,6 +64,28 @@ async function shareDaily() {
   const [y, m, d] = wallet.daily.day.split("-");
   const text = `${t().dailyShare(`${Number(d)}.${Number(m)}.${y}`, t().place(wallet.daily.place).toLowerCase(), wallet.streak)} ${CONFIG.site}`;
   if (await Native.share(text) === "copied") $("end-share").textContent = t().copied;
+}
+
+// ---------- the cup
+
+function drawCup() {
+  const cup = wallet.cup || Cup.start(profile.avatar);
+  const manner = (p) => t().manners[p.nerve > 0.1 ? "bold" : p.nerve < -0.08 ? "careful" : "calm"];
+  const over = cup.state === "won" || cup.state === "lost";
+  const go = make("button", { type: "button", className: "main big", textContent: over ? t().cupAgain : wallet.cup ? t().cupPlay : t().cupStart });
+  go.onclick = () => {
+    if (over) { wallet.cup = Cup.start(profile.avatar); save(); drawCup(); scrollTo(0, 0); return; }
+    wallet.cup = cup;
+    const next = cup.match || { ...Game.start({ target: Cup.TARGET }), cast: cup.cast[cup.round] };
+    sitDown("cup", next);
+  };
+  $("cup-body").replaceChildren(
+    make("p", { textContent: cup.state === "won" ? t().cupWon : cup.state === "lost" ? t().cupLost : t().cupLead }),
+    make("ol", { className: "rounds" }, ...Cup.ROUNDS.map(({ level }, i) => {
+      const done = i < cup.round || cup.state === "won", now = i === cup.round && !over, out = i === cup.round && cup.state === "lost";
+      return make("li", { className: done ? "done" : now ? "now" : out ? "out" : "" }, make("h2", { textContent: t().cupRounds[i] }), make("span", { className: "small", textContent: done ? t().cupPassed : t().levels[level] }),
+        ...(i <= cup.round ? [make("ul", {}, ...cup.cast[i].map((p) => make("li", {}, avatar(p.avatar), make("b", { textContent: p.name }), ...(now ? [make("span", { className: "small", textContent: manner(p) })] : []))))] : []));
+    })), go, make("p", { className: "small", textContent: `${t().cupPrize(Cup.PRIZE.first)}. ${t().cupsWon(stats.cups)}.` }));
 }
 
 // ---------- a match against the computer
@@ -175,7 +199,7 @@ function drawLessonEnd() {
   sound("win");
   const go = make("button", { type: "button", className: "main big", textContent: stats.hands ? t().solo : t().firstMatch });
   go.onclick = () => goTo("solo");
-  $("lesson").replaceChildren(make("h2", { textContent: t().lessonEnd }), make("p", { textContent: first ? t().lessonCoins : "" }), go);
+  $("lesson").replaceChildren(make("h2", { textContent: t().lessonEnd }), make("p", { textContent: first ? t().lessonCoins : "" }), make("h2", { textContent: t().gestures[0] }), make("p", { textContent: t().gestures[1] }), go);
 }
 
 // ---------- about

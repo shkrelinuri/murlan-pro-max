@@ -1,6 +1,6 @@
 {
   "name": "murlan-app",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Murlan for Android and iPhone: the page in web/ inside a Capacitor app",
   "scripts": {

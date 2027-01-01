@@ -19,6 +19,8 @@ There are already apps called Murlan, Murlan Pro and Murlan Online, and the App 
 > • Secili për vete ose dy kundër dy me partner
 > • Tre nivele kundërshtarësh, që nuk i shohin kurrë letrat e tua
 > • Lojëra deri në 11, 21, 31 ose 51
+> • Kupa: tri raunde dhe një finale
+> • Pas çdo dore sheh si u ndanë letrat
 > • Dora e ditës: të njëjtat letra për të gjithë
 > • Mësoje lojën në gjashtë duar të shkurtra
 > • Detyra çdo ditë, distinktivë dhe grada
@@ -34,6 +36,8 @@ There are already apps called Murlan, Murlan Pro and Murlan Online, and the App 
 > • Everyone alone, or two against two with a partner
 > • Three levels of computer players that never see your cards
 > • Matches to 11, 21, 31 or 51
+> • The cup: three rounds and a final
+> • After every hand, see how the cards were dealt
 > • A hand of the day: the same cards for everyone
 > • Learn the game in six short hands
 > • Daily tasks, badges and ranks
