@@ -1,0 +1,66 @@
+# Builds the phone apps. Without signing keys it makes an Android app to try on a phone and checks that the iPhone app builds.
+# With the keys from store/README.md it also makes the files for Google Play and the App Store.
+name: Apps
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths: ["web/**", "app/**", ".github/workflows/apps.yml"]
+permissions: { contents: read }
+env:
+  BUILD_NUMBER: ${{ github.run_number }}
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    env:
+      KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci && npm run www && npx cap sync android
+        working-directory: app
+      - run: ./gradlew assembleDebug
+        working-directory: app/android
+      - uses: actions/upload-artifact@v4
+        with: { name: murlan-android-test, path: app/android/app/build/outputs/apk/debug/app-debug.apk }
+      - if: env.KEYSTORE != ''
+        working-directory: app/android
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEYSTORE_FILE: ${{ github.workspace }}/upload.keystore
+        run: |
+          echo "$KEYSTORE" | base64 -d > "$KEYSTORE_FILE"
+          ./gradlew bundleRelease
+      - if: env.KEYSTORE != ''
+        uses: actions/upload-artifact@v4
+        with: { name: murlan-google-play, path: app/android/app/build/outputs/bundle/release/app-release.aab }
+
+  iphone:
+    runs-on: macos-26
+    env:
+      API_KEY: ${{ secrets.APPLE_API_KEY }}
+      API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+      API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+      TEAM: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci && npm run www && npx cap sync ios
+        working-directory: app
+      - run: xcodebuild -version && xcodebuild -project App.xcodeproj -scheme App -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build -quiet
+        working-directory: app/ios/App
+      # Sends the build to TestFlight, from where it can be submitted to the App Store.
+      - if: env.API_KEY != ''
+        working-directory: app/ios/App
+        run: |
+          VERSION=$(node -p "require('../../package.json').version")
+          echo "$API_KEY" > "$RUNNER_TEMP/key.p8"
+          AUTH="-allowProvisioningUpdates -authenticationKeyPath $RUNNER_TEMP/key.p8 -authenticationKeyID $API_KEY_ID -authenticationKeyIssuerID $API_ISSUER"
+          xcodebuild -project App.xcodeproj -scheme App -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Murlan.xcarchive" DEVELOPMENT_TEAM="$TEAM" MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" $AUTH archive -quiet
+          printf '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>method</key><string>app-store-connect</string><key>destination</key><string>upload</string><key>teamID</key><string>%s</string></dict></plist>' "$TEAM" > "$RUNNER_TEMP/export.plist"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Murlan.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/export.plist" $AUTH

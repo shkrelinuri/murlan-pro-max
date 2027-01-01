@@ -1,6 +1,6 @@
 # Murlan
 
-The Albanian card game, playable in the browser against three computer players. In Albanian and English.
+The Albanian card game, for the browser, Android and iPhone. In Albanian and English, with no ads.
 
 **[Play it in your browser](https://shkrelinuri.github.io/murlan/)**
 
@@ -8,16 +8,31 @@ The Albanian card game, playable in the browser against three computer players. 
 
 ## The game
 
-- The full rules: singles, pairs, threes, fours, scales with a low or high ace, passing, going out, the card swap and matches to 21, 31, 41 and 51
+- The full rules: singles, pairs, threes, fours, scales with a low or high ace, passing, going out, the card swap and matches to 11, 21, 31 and 51
+- Everyone alone, or two against two with a partner
 - Three levels of computer players
-- Says why a move isn't allowed, and gives hints
-- Keeps the match when you close the page
-- Settings for the points, the swap, the speed and the language
-- Made for phones first
+- A hand of the day, with the same cards for everyone
+- Lessons: six short hands that teach the game
+- Daily tasks, ranks and badges, and coins that buy card backs, tables and faces. Coins never touch the cards, and there is nothing to bet on
+- Says why a move isn't allowed, gives hints, counts the cards still out, and skips to the end once you are out
+- Online tables with a code for friends, or with whoever is waiting. Works, but needs the server running somewhere
+- Works without internet and keeps the match when you close it
+
+## Accounts
+
+There is no database yet. Accounts are kept in the browser, with a salted hash in place of the password, so they don't work on another device. Everything about them is in `web/js/account.js`, which is the only file to change when they move to a server.
 
 ## Run it
 
 Open `web/index.html` in a browser. There is nothing to install.
+
+To try online play, start the server and put `ws://localhost:4100` in `web/js/config.js`:
+
+```sh
+cd online && npm install && npm start
+```
+
+The phone apps are the same page inside [Capacitor](https://capacitorjs.com). The "Apps" workflow builds them on GitHub, and an Android app to try is attached to each run. Getting them into the stores is in [store/README.md](store/README.md).
 
 ## How the computer plays
 
@@ -29,26 +44,40 @@ A computer player gets its own cards, how many cards the others hold and what wa
 
 An equal player averages 1.5 points a hand. Over 300 hands against three medium players, hard averaged 1.94.
 
+## Online
+
+The server holds all the cards and checks every move. A player only ever receives their own hand. Whoever drops out is played by the computer until they come back. There is no open chat, only ready-made phrases.
+
 ## Code
 
 ```
-web/js/rules.js   combinations and what beats what
-web/js/game.js    turns, going out, the swap and points
-web/js/bot.js     the computer players
-web/js/app.js     the page
-web/test/         tests, including 60 whole matches played by the computer
-server/           online rooms with Socket.IO, where the server checks every move. In progress
-client/           Flutter app for iOS and Android. In progress
+web/js/rules.js     combinations and what beats what
+web/js/game.js      turns, going out, teams, the swap and points
+web/js/bot.js       the computer players
+web/js/room.js      one online table, used by the server
+web/js/economy.js   coins, the shop, tasks and the hand of the day
+web/js/stats.js     totals, ranks and badges
+web/js/account.js   logging in, and saving for guests and accounts
+web/js/payments.js  where paid items will be connected
+web/js/app.js       the table, profile and options
+web/js/screens.js   home, shop, lessons
+web/js/online.js    the player's side of online play
+web/js/art.js       suits, faces and the woven card backs
+web/test/           tests, including whole matches played by the computer
+online/             the online server
+app/                the Android and iPhone projects
+store/              pictures and text for the stores
+server/, client/    an earlier Socket.IO server and Flutter app, no longer used
 ```
 
 ```sh
 cd web && node --test
-cd server && npm install && npm test
+cd online && npm install && npm test
 ```
 
 ## Next
 
-Online play: joining the page to the rooms in `server/`.
+A server for online play, a database for accounts, and payments.
 
 ## Author
 

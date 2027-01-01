@@ -188,6 +188,11 @@ const Bot = (() => {
     else if (view.mustOpen) m = moves(n, null).filter((o) => o.values.includes(3)).sort((a, b) => cost(without(n, a)) - cost(without(n, b)))[0];
     else m = level === "easy" ? easy(n, table, random) : think(n, table, view.counts, view.seat, rest);
     if (!m) return null;
+    // Leave a partner's good play alone, unless this move takes you out.
+    if (table && view.partner != null && view.by === view.partner && m.values.length < view.hand.length) {
+      const cheap = table.kind === "group" && table.size < 3 && table.top <= 9 && m.top <= 12 && view.counts[view.partner] > 3;
+      if (!cheap) return null;
+    }
     // Turn values back into cards. The 3 of spades sorts first among the threes, so it opens.
     const need = m.values.reduce((o, v) => ({ ...o, [v]: (o[v] || 0) + 1 }), {});
     return view.hand.filter((c) => need[c.value]-- > 0).map((c) => c.id);

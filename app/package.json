@@ -1,0 +1,25 @@
+{
+  "name": "murlan-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Murlan for Android and iPhone: the page in web/ inside a Capacitor app",
+  "scripts": {
+    "www": "node www.js",
+    "sync": "node www.js && cap sync"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.7.2",
+    "@capacitor/app": "^8.1.3",
+    "@capacitor/core": "^8.7.2",
+    "@capacitor/haptics": "^8.0.3",
+    "@capacitor/ios": "^8.7.2",
+    "@capacitor/share": "^8.0.4",
+    "@capacitor/splash-screen": "^8.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.7.2"
+  }
+}

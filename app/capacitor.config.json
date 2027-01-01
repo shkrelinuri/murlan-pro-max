@@ -1,0 +1,10 @@
+{
+  "appId": "io.github.shkrelinuri.murlan",
+  "appName": "Murlan",
+  "webDir": "www",
+  "backgroundColor": "#123c2a",
+  "plugins": {
+    "SplashScreen": { "launchAutoHide": false, "backgroundColor": "#123c2a" },
+    "SystemBars": { "style": "DARK" }
+  }
+}

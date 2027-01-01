@@ -2,71 +2,187 @@
 <html lang="sq">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Murlan</title>
   <meta name="description" content="Luaj Murlan kundër kompjuterit. Play Murlan, the Albanian card game, against three computer players.">
-  <meta name="theme-color" content="#1e5a3e">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%231e5a3e'/%3E%3Crect x='4' y='2' width='8' height='12' rx='1' fill='%23fff'/%3E%3C/svg%3E">
+  <meta name="theme-color" content="#123c2a">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%231e5a3e'/%3E%3Crect x='4' y='2' width='8' height='12' rx='1' fill='%23fff'/%3E%3Cpath d='M8 5l2 3-2 3-2-3z' fill='%23a51d2b'/%3E%3C/svg%3E">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header>
-    <h1>Murlan</h1>
-    <span id="target"></span>
-    <nav>
-      <button type="button" id="open-rules" data-text="rules"></button>
-      <button type="button" id="open-settings" data-text="settings"></button>
-    </nav>
-  </header>
+  <section id="home" class="screen">
+    <div class="poster" aria-hidden="true"><div class="fan" id="fan"></div></div>
+    <div class="menu">
+      <div class="who-row"><button type="button" id="account" class="chip"></button><a href="#shop" id="purse" class="chip"></a><button type="button" id="language" class="quiet"></button></div>
+      <h1>Murlan</h1>
+      <button type="button" class="main big two" id="resume"><b id="resume-title"></b><span id="resume-note"></span></button>
+      <a class="button big" id="go-solo" href="#solo" data-text="solo"></a>
+      <a class="button big" id="go-online" href="#online" data-text="online"></a>
+      <button type="button" class="big two" id="daily"><b data-text="daily"></b><span id="daily-note"></span></button>
+      <a class="button big two" id="go-learn" href="#learn"><b data-text="learn"></b><span data-text="learnNote"></span></a>
+      <h2 data-text="tasks"></h2>
+      <ul id="tasks"></ul>
+      <p class="links"><a href="#learn" id="learn-link" data-text="learn"></a><a href="#rules" data-text="rules"></a><a href="#about" data-text="about"></a></p>
+    </div>
+  </section>
 
-  <main>
-    <div id="others"></div>
-    <section id="table" aria-live="polite"><div id="played"></div><p id="who"></p></section>
-    <p id="note"></p>
-    <section id="me">
-      <p id="mine"></p>
-      <p id="status" role="status"></p>
-      <div id="hand"></div>
-      <div id="buttons">
-        <button type="button" id="hint" data-text="hint"></button>
-        <button type="button" id="pass" data-text="pass"></button>
-        <button type="button" id="play" class="main" data-text="play"></button>
+  <section id="game" class="screen" hidden>
+    <header>
+      <button type="button" class="icon" id="game-back" data-icon="back" data-label="home"></button>
+      <strong id="target"></strong>
+      <button type="button" class="icon" id="open-say" data-icon="say" data-label="say"></button>
+      <button type="button" class="icon" id="open-menu" data-icon="more" data-label="menu"></button>
+    </header>
+    <main>
+      <div id="felt">
+        <span id="clock" aria-hidden="true"></span>
+        <div id="others"></div>
+        <div id="middle" aria-live="polite"><div id="under" aria-hidden="true"></div><div id="played"></div><p id="who"></p></div>
+        <p id="note"></p>
       </div>
-    </section>
-  </main>
+      <div id="me">
+        <div class="bar"><div id="mine"></div><p id="status" role="status"></p></div>
+        <div id="hand"></div>
+        <div id="buttons">
+          <button type="button" id="hint" data-text="hint"></button>
+          <button type="button" id="pass" data-text="pass"></button>
+          <button type="button" id="play" class="main" data-text="play"></button>
+          <button type="button" id="skip" data-text="skip" hidden></button>
+        </div>
+      </div>
+    </main>
+  </section>
+
+  <section id="login" class="screen page" hidden>
+    <header><a class="icon" href="#home" data-icon="back" data-label="back"></a><h1 id="login-title"></h1></header>
+    <div class="sheet narrow">
+      <div class="tabs"><button type="button" id="tab-in" data-text="logIn"></button><button type="button" id="tab-up" data-text="signUp"></button></div>
+      <p id="login-lead"></p>
+      <form id="login-form" novalidate>
+        <label for="username" data-text="username"></label>
+        <input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="16">
+        <label for="password" data-text="password"></label>
+        <div class="with-button"><input id="password" name="password" type="password" maxlength="100"><button type="button" id="peek" class="quiet"></button></div>
+        <fieldset id="face-field"><legend data-text="chooseFace"></legend><div class="faces" id="login-faces"></div></fieldset>
+        <p class="error" id="login-error" role="alert"></p>
+        <button class="main big" id="login-go"></button>
+      </form>
+      <button type="button" class="big" id="without" data-text="withoutAccount"></button>
+      <p class="small" data-text="deviceNote"></p>
+    </div>
+  </section>
+
+  <section id="profile" class="screen page" hidden>
+    <header><h1 data-text="profile"></h1></header>
+    <div class="sheet">
+      <div id="card"></div>
+      <div id="guest"><p data-text="guestNote"></p><div class="row"><a class="button main" href="#login" id="guest-up" data-text="signUp"></a><a class="button" href="#login" id="guest-in" data-text="logIn"></a></div></div>
+      <dl id="numbers"></dl>
+      <h2 data-text="badges"></h2>
+      <ul id="badges"></ul>
+      <h2 data-text="recent"></h2>
+      <ol id="recent"></ol>
+      <div class="row" id="leave"><button type="button" id="log-out" data-text="logOut"></button><button type="button" class="danger" id="remove" data-text="removeAccount"></button></div>
+    </div>
+  </section>
+
+  <section id="options" class="screen page" hidden>
+    <header><a class="icon" href="#game" data-icon="back" data-label="back" id="options-back" hidden></a><h1 data-text="options"></h1></header>
+    <form class="sheet" id="option-list"></form>
+  </section>
+
+  <section id="rules" class="screen page" hidden>
+    <header><a class="icon" href="#home" data-icon="back" data-label="back" id="rules-back"></a><h1 data-text="rules"></h1></header>
+    <dl class="sheet" id="rules-list"></dl>
+  </section>
+
+  <section id="solo" class="screen page" hidden>
+    <header><a class="icon" href="#home" data-icon="back" data-label="back"></a><h1 data-text="solo"></h1></header>
+    <form class="sheet" id="setup"></form>
+  </section>
+
+  <section id="online" class="screen page" hidden>
+    <header><a class="icon" href="#home" data-icon="back" data-label="back"></a><h1 data-text="online"></h1></header>
+    <div class="sheet narrow" id="online-body"></div>
+  </section>
+
+  <section id="shop" class="screen page" hidden>
+    <header><h1 data-text="shop"></h1><span id="shop-purse" class="chip"></span></header>
+    <div class="sheet" id="shop-body"></div>
+  </section>
+
+  <section id="learn" class="screen page" hidden>
+    <header><a class="icon" href="#home" data-icon="back" data-label="back"></a><h1 data-text="learn"></h1></header>
+    <div id="lesson"></div>
+  </section>
+
+  <section id="about" class="screen page" hidden>
+    <header><a class="icon" href="#home" data-icon="back" data-label="back"></a><h1 data-text="about"></h1></header>
+    <div class="sheet" id="about-body"></div>
+  </section>
+
+  <nav id="bar">
+    <a href="#home" data-icon="home" data-name="home"></a>
+    <a href="#shop" data-icon="shop" data-name="shop"></a>
+    <a href="#profile" data-icon="profile" data-name="profile"></a>
+    <a href="#options" data-icon="options" data-name="options"></a>
+  </nav>
+
+  <p id="toast" role="status"></p>
+
+  <dialog id="menu" aria-labelledby="menu-title">
+    <h2 id="menu-title" data-text="menu"></h2>
+    <p class="small" data-text="counter"></p>
+    <ul id="counter"></ul>
+    <p class="small" data-text="counterNote"></p>
+    <div class="stack"><button type="button" id="mute"></button><a class="button" href="#rules" data-text="rules"></a><a class="button" href="#options" data-text="options"></a><button type="button" id="menu-leave" data-text="leave"></button><button type="button" class="main" data-close data-text="close"></button></div>
+  </dialog>
+
+  <dialog id="say" aria-labelledby="say-title"><h2 id="say-title" data-text="say"></h2><div id="phrases"></div></dialog>
 
   <dialog id="end" aria-labelledby="end-title">
     <h2 id="end-title"></h2>
     <p id="end-note"></p>
     <table id="scores"></table>
-    <button type="button" class="main" id="next"></button>
+    <p id="earned"></p>
+    <div class="row"><button type="button" id="end-home" data-text="home"></button><button type="button" id="end-share" data-text="share"></button><button type="button" class="main" id="next"></button></div>
   </dialog>
 
-  <dialog id="rules" aria-labelledby="rules-title">
-    <h2 id="rules-title" data-text="rules"></h2>
-    <dl id="rules-list"></dl>
-    <button type="button" data-close data-text="close"></button>
+  <dialog id="ask" aria-labelledby="ask-text">
+    <p id="ask-text"></p>
+    <div class="row"><button type="button" id="ask-no"></button><button type="button" class="main" id="ask-yes"></button></div>
   </dialog>
 
-  <dialog id="settings" aria-labelledby="settings-title">
-    <h2 id="settings-title" data-text="settings"></h2>
-    <form id="options">
-      <label><span data-text="language"></span><select name="lang"><option value="sq">Shqip</option><option value="en">English</option></select></label>
-      <label><span data-text="level"></span><select name="level"></select></label>
-      <label><span data-text="speed"></span><select name="speed"></select></label>
-      <label><span data-text="target"></span><select name="target"><option>21</option><option>31</option><option>51</option></select></label>
-      <label><span data-text="swap"></span><input type="checkbox" name="swap"></label>
+  <dialog id="edit" aria-labelledby="edit-title">
+    <h2 id="edit-title" data-text="editProfile"></h2>
+    <form id="edit-form" novalidate>
+      <label for="edit-name" data-text="name"></label>
+      <input id="edit-name" maxlength="16" autocomplete="off">
+      <div class="faces" id="edit-faces"></div>
+      <p class="error" id="edit-error" role="alert"></p>
+      <div class="row"><button type="button" id="edit-cancel" data-text="cancel"></button><button class="main" data-text="save"></button></div>
     </form>
-    <p class="small" data-text="newMatchNote"></p>
-    <p class="small" id="stats"></p>
-    <div class="row"><button type="button" class="main" data-close data-text="close"></button><button type="button" id="new-game" data-text="newGame"></button></div>
-    <p class="small" id="sure" hidden data-text="sure"></p>
   </dialog>
 
+  <script src="js/config.js"></script>
   <script src="js/text.js"></script>
+  <script src="js/text-more.js"></script>
   <script src="js/rules.js"></script>
   <script src="js/game.js"></script>
   <script src="js/bot.js"></script>
+  <script src="js/art.js"></script>
+  <script src="js/sound.js"></script>
+  <script src="js/account.js"></script>
+  <script src="js/stats.js"></script>
+  <script src="js/economy.js"></script>
+  <script src="js/payments.js"></script>
+  <script src="js/native.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/room.js"></script>
+  <script src="js/screens.js"></script>
+  <script src="js/online.js"></script>
+  <script src="js/start.js"></script>
 </body>
 </html>

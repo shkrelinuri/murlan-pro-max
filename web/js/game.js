@@ -2,10 +2,10 @@
 // Every function takes a match and returns a new one, or { error } when the move is not allowed.
 const Game = (() => {
   const R = typeof Rules !== "undefined" ? Rules : require("./rules.js");
-  const TARGETS = [21, 31, 41, 51];
+  const TARGETS = [11, 21, 31, 41, 51];
   const POINTS = [3, 2, 1, 0];
   const OPENING = "3S";
-  const DEFAULTS = { target: 21, swap: true };
+  const DEFAULTS = { target: 21, swap: true, teams: false };
 
   const copy = (match) => JSON.parse(JSON.stringify(match));
   const active = (match) => match.players.map((p, seat) => seat).filter((seat) => match.players[seat].hand.length > 0);
@@ -133,16 +133,22 @@ const Game = (() => {
     return match;
   }
 
+  // In teams the player across the table is your partner and your points count together.
+  const partner = (match, seat) => (match.settings.teams ? (seat + 2) % 4 : null);
+  const total = (match, seat) => match.players[seat].score + (match.settings.teams ? match.players[(seat + 2) % 4].score : 0);
+
   function finish(match, lastSeat) {
     match.out.push(lastSeat);
     match.out.forEach((seat, place) => { match.players[seat].score += POINTS[place]; });
-    const there = match.players.map((p, seat) => seat).filter((seat) => match.players[seat].score >= match.target);
+    const there = match.players.map((p, seat) => seat).filter((seat) => total(match, seat) >= match.target);
+    const sides = match.settings.teams ? new Set(there.map((seat) => seat % 2)).size : there.length;
     const higher = TARGETS.find((n) => n > match.target);
     match.phase = "end";
-    if (there.length === 1 || (there.length > 1 && !higher)) {
-      match.winners = there;
+    if (sides === 1 || (sides > 1 && !higher)) {
+      const most = Math.max(...there.map((seat) => total(match, seat)));
+      match.winners = match.settings.teams ? there.filter((seat) => total(match, seat) === most) : there;
       match.phase = "over";
-    } else if (there.length > 1) Object.assign(match, { target: higher, raised: true });
+    } else if (sides > 1) Object.assign(match, { target: higher, raised: true });
     return match;
   }
 
@@ -150,11 +156,11 @@ const Game = (() => {
   function seen(match, seat) {
     return {
       seat, hand: match.players[seat].hand, counts: match.players.map((p) => p.hand.length), scores: match.players.map((p) => p.score),
-      table: match.table, by: match.by, passed: match.passed, used: match.used, mustOpen: match.mustOpen, out: match.out,
+      table: match.table, by: match.by, passed: match.passed, used: match.used, mustOpen: match.mustOpen, out: match.out, partner: partner(match, seat),
     };
   }
 
-  return { start, deal, giveBack, returnable, check, play, pass, active, seen, TARGETS, POINTS };
+  return { start, deal, giveBack, returnable, check, play, pass, active, seen, partner, total, TARGETS, POINTS };
 })();
 
 if (typeof module !== "undefined") module.exports = Game;
