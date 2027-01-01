@@ -4,6 +4,7 @@ const Room = (() => {
   const inNode = typeof module !== "undefined";
   const G = inNode ? require("./game.js") : Game;
   const B = inNode ? require("./bot.js") : Bot;
+  const W = inNode ? require("./words.js") : Words;
   const WAIT = { gone: 2000, bot: 900, hand: 12000, open: 15000 };
   const BOTS = [["Noel", 12], ["Ajla", 1], ["Ergi", 2], ["Dea", 6]];
   const PHRASES = 8;
@@ -17,7 +18,7 @@ const Room = (() => {
   }
 
   function create({ code, options, open = false, random = Math.random, now = Date.now() }) {
-    const room = { code, options: tidy(options), open, seats: [null, null, null, null], match: null, due: open ? now + WAIT.open : null, said: [null, null, null, null], saidAt: [0, 0, 0, 0], ready: [] };
+    const room = { code, options: tidy(options), open, seats: [null, null, null, null], match: null, due: open ? now + WAIT.open : null, said: [null, null, null, null], saidAt: [0, 0, 0, 0], lines: [], ready: [] };
     const seatOf = (key) => room.seats.findIndex((s) => s && s.key === key);
     const people = () => room.seats.filter((s) => s && s.key);
     const host = () => room.seats.findIndex((s) => s && s.key && s.here);
@@ -87,8 +88,12 @@ const Room = (() => {
       if (seat < 0) return { error: "notHere" };
       const me = room.seats[seat];
       if (message.type === "say") {
-        if (!Number.isInteger(message.phrase) || message.phrase < 0 || message.phrase >= PHRASES || at - room.saidAt[seat] < 1500) return { error: "slow" };
-        room.said[seat] = message.phrase;
+        if (at - room.saidAt[seat] < 1500) return { error: "slow" };
+        const said = typeof message.text === "string" ? W.clean(message.text) : message.phrase;
+        if (typeof said === "string" ? !said : !Number.isInteger(said) || said < 0 || said >= PHRASES) return { error: "slow" };
+        room.said[seat] = said;
+        // The last lines are kept only for reports.
+        if (typeof said === "string") room.lines = [...room.lines, { id: me.id, text: said }].slice(-30);
         room.saidAt[seat] = at;
         return { ok: true };
       }
@@ -128,14 +133,15 @@ const Room = (() => {
     }
 
     // What one player may see, turned so that they always sit at seat 0.
-    function view(key, at) {
+    function view(key, at, blocked = new Set()) {
       const me = seatOf(key);
       const turn = (seat) => (seat === null || seat === undefined || seat < 0 ? seat : (seat - me + 4) % 4);
       const round = (list) => [0, 1, 2, 3].map((i) => list[(i + me) % 4]);
       const out = {
         code: room.code, open: room.open, options: room.options, host: host() === me, left: room.due === null ? null : Math.max(0, room.due - at), total: room.total || WAIT.open,
         seats: round(room.seats).map((s) => s && { id: s.id || null, name: s.name, avatar: s.avatar, bot: Boolean(s.bot), here: s.here }),
-        said: round(room.said.map((p, i) => (at - room.saidAt[i] < 3500 ? p : null))), ready: room.ready.map(turn), match: null,
+        // A phrase is a number, a written message is text. "at" tells one message from the next.
+        said: round(room.said.map((what, i) => (what !== null && at - room.saidAt[i] < 6000 && !blocked.has(room.seats[i]?.id) ? { what, at: room.saidAt[i] } : null))), ready: room.ready.map(turn), match: null,
       };
       if (!room.match) return out;
       const m = JSON.parse(JSON.stringify(room.match));

@@ -80,7 +80,7 @@ const Online = (() => {
     const same = old.round === match.round && before?.match;
     picked = picked.filter((id) => match.players[ME].hand.some((c) => c.id === id));
     if (!same) { picked = []; under = null; }
-    next.said.forEach((phrase, seat) => { if (phrase !== null && before?.said[seat] === null) say(seat, phrase); });
+    next.said.forEach((said, seat) => { if (said && said.at !== before?.said[seat]?.at) say(seat, said.what); });
     if (same && old.phase === "play") {
       const count = match.used.length - old.used.length;
       if (count > 0) { under = old.table; message = ""; moved(old.turn, Rules.read(match.used.slice(-count)), old); sound("card"); } else if (match.turn !== old.turn) sound("pass");
@@ -139,6 +139,8 @@ const Online = (() => {
     introduce: () => { if (status === "on") send({ type: "who", who: who() }); },
     invite(id) { if (room && !playing()) send({ type: "invite", id }); else { inviteNext = id; send({ type: "create", options: tableOptions(), who: who() }); goTo("online"); } },
     refuse(id) { net = { ...net, blocked: [...new Set([...net.blocked, id])].slice(-200) }; save(); send({ type: "refuse", id }); },
+    block(id) { net = { ...net, friends: net.friends.filter((f) => f.id !== id), asked: net.asked.filter((f) => f.id !== id), blocked: [...new Set([...net.blocked, id])].slice(-200) }; save(); send({ type: "unfriend", id }); send({ type: "refuse", id }); },
+    unblock(id) { net = { ...net, blocked: net.blocked.filter((x) => x !== id) }; save(); send({ type: "allow", id }); },
     // Another account on this device is another player.
     restart() { const old = socket; socket = null; wanted = false; room = null; here = []; requests = []; clearTimeout(retry); status = "off"; old?.close(); if (net.friends.length || net.asked.length) connect(); badge(); },
   };

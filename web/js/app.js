@@ -6,7 +6,7 @@ const SCREENS = ["home", "game", "login", "profile", "options", "rules", "solo",
 const WITH_BAR = ["home", "friends", "shop", "profile", "options"];
 const DEFAULTS = {
   lang: (navigator.language || "").startsWith("en") ? "en" : "sq", level: "medium", speed: "normal", target: 21, seconds: 20, swap: true,
-  table: "green", back: "red", fourColours: false, strongFirst: false, autoPass: false, chatter: true, smart: true, teams: false, sound: true, vibrate: true,
+  table: "green", back: "red", fourColours: false, strongFirst: false, autoPass: false, chatter: true, showChat: true, smart: true, teams: false, sound: true, vibrate: true,
 };
 
 let options, stats, profile, wallet;
@@ -17,6 +17,8 @@ let mode = "solo"; // solo, daily, cup or online
 let earned = 0;
 let wasGame = false;
 const bubbles = [null, null, null, null];
+let chat = []; // what was said at this table
+let unread = false;
 let screen = "home";
 let picked = [];
 let message = "";
@@ -319,6 +321,7 @@ function drawOptions() {
     toggle("smart", t().smart, t().smartNote),
     toggle("autoPass", t().autoPass),
     toggle("chatter", t().chatter),
+    ...(canOnline() ? [toggle("showChat", t().showChat)] : []),
     head("look"),
     choice("table", Object.entries(t().tables).filter(([value]) => Economy.owns(wallet, "table", value)).map(([value, text]) => [value, text, FELTS[value]])),
     choice("back", Art.backs.filter((value) => Economy.owns(wallet, "back", value)).map((value) => [value, t().backs[value], Art.weave(value)])),
@@ -348,16 +351,13 @@ function draw() {
     const left = make("span", { className: `left${place < 0 && p.hand.length <= 3 ? " few" : ""}` });
     if (turn && mode !== "online") left.append(make("span", { className: "dots" }, make("i")));
     else if (place < 0) left.append(make("span", { className: "card back" }), t().cards(p.hand.length));
-    const pic = make("span", { className: "pic" }, avatar(faceOf(seat)), make("span", { className: "score", textContent: p.score }));
+    const pic = make("button", { type: "button", className: "pic", onclick: () => openPlayer(seat) }, avatar(faceOf(seat)), make("span", { className: "score", textContent: p.score }));
     const node = make("div", { className: `seat${turn ? " turn" : ""}${place >= 0 || last === "pass" ? " quiet" : ""}` }, pic, make("strong", { textContent: nameOf(seat) }), left);
     if (teams && seat === 2) node.append(make("span", { className: "small", textContent: t().partner }));
     if (mode === "online" && Online.seat(seat) && !Online.seat(seat).here) node.append(make("span", { className: "small", textContent: t().away }));
     const who = mode === "online" && Online.seat(seat);
-    if (who?.id && !net.friends.some((f) => f.id === who.id) && !net.asked.some((f) => f.id === who.id)) {
-      const plus = make("button", { type: "button", className: "befriend", textContent: "+" });
-      plus.setAttribute("aria-label", t().addSure(nameOf(seat)));
-      plus.onclick = () => askFriend(who);
-      pic.append(plus);
+    if (who?.id && !net.blocked.includes(who.id) && !net.friends.some((f) => f.id === who.id) && !net.asked.some((f) => f.id === who.id)) {
+      pic.append(make("span", { className: "befriend", textContent: "+" }));
     }
     if (place >= 0) pic.append(make("span", { className: "did place", textContent: t().place(place) }));
     else if (last === "pass") pic.append(make("span", { className: "did", textContent: t().passed }));
@@ -365,6 +365,7 @@ function draw() {
     return node;
   }));
 
+  $("open-say").classList.toggle("unread", unread);
   drawPlayed();
   $("who").textContent = match.table ? t().took(nameOf(match.by)) : match.phase === "play" && match.turn !== ME ? t().lead(nameOf(match.turn)) : "";
   $("note").textContent = swapNote();
@@ -568,10 +569,14 @@ function settle() {
 
 let playedRound = 0;
 const talking = [];
-function say(seat, phrase) {
-  bubbles[seat] = t().phrases[phrase];
+// "what" is the number of a phrase, or a written message.
+function say(seat, what) {
+  if (typeof what === "string" && seat !== ME && mode === "online" && !options.showChat) return;
+  bubbles[seat] = typeof what === "string" ? what : t().phrases[what];
+  chat = [...chat, { name: nameOf(seat), mine: seat === ME, text: bubbles[seat] }].slice(-40);
+  if ($("say").open) drawChat(); else if (seat !== ME && typeof what === "string") unread = true;
   clearTimeout(talking[seat]);
-  talking[seat] = setTimeout(() => { bubbles[seat] = null; if (screen === "game") draw(); }, 2600);
+  talking[seat] = setTimeout(() => { bubbles[seat] = null; if (screen === "game") draw(); }, typeof what === "string" ? 5000 : 2600);
   if (screen === "game") draw();
 }
 
@@ -643,7 +648,27 @@ function drawMenu() {
 }
 $("open-menu").addEventListener("click", () => { drawMenu(); $("menu").showModal(); });
 $("mute").addEventListener("click", () => { options.sound = !options.sound; save(); drawMenu(); sound("card"); });
+function drawChat() {
+  const list = $("chat");
+  list.replaceChildren(...(chat.length ? chat.map((line) => make("li", { className: line.mine ? "mine" : "" }, make("b", { textContent: line.name }), make("span", { textContent: line.text }))) : [make("li", { className: "small", textContent: t().chatEmpty })]),
+    ...(mode === "online" && !options.showChat ? [make("li", { className: "small", textContent: t().chatOff })] : []));
+  list.scrollTop = list.scrollHeight;
+}
+$("say-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const text = $("say-text").value.trim();
+  if (!text) return;
+  $("say-text").value = "";
+  $("say").close();
+  if (mode === "online") { Online.send({ type: "say", text }); return; }
+  say(ME, text);
+  if (options.chatter) setTimeout(() => say(1 + Math.floor(Math.random() * 3), [0, 6, 7][Math.floor(Math.random() * 3)]), 1100);
+});
 $("open-say").addEventListener("click", () => {
+  unread = false;
+  $("open-say").classList.remove("unread");
+  $("say-text").placeholder = t().write;
+  $("say-text").setAttribute("aria-label", t().write);
   $("phrases").replaceChildren(...t().phrases.map((text, i) => {
     const node = make("button", { type: "button", textContent: text });
     node.onclick = () => {
@@ -655,6 +680,7 @@ $("open-say").addEventListener("click", () => {
     return node;
   }));
   $("say").showModal();
+  drawChat();
 });
 async function leaveGame() {
   if (mode === "online") {
@@ -666,7 +692,7 @@ async function leaveGame() {
 $("game-back").addEventListener("click", leaveGame);
 $("menu-leave").addEventListener("click", () => { $("menu").close(); leaveGame(); });
 document.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
-for (const id of ["menu", "say", "review"]) $(id).addEventListener("click", (event) => { if (event.target === $(id)) $(id).close(); });
+for (const id of ["menu", "say", "review", "player"]) $(id).addEventListener("click", (event) => { if (event.target === $(id)) $(id).close(); });
 
 
 // Keyboard: Enter plays, P passes, H hints. Enter on a card still picks that card.

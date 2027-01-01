@@ -9,7 +9,7 @@ const Lobby = (() => {
   const ids = (list) => new Set(Array.isArray(list) ? list.slice(0, 200).filter(isId) : []);
 
   // idOf turns a player's secret key into the code they give to friends. random(n) is a whole number below n.
-  function create({ idOf, newKey, random, maxRooms = 2000 }) {
+  function create({ idOf, newKey, random, maxRooms = 2000, onReport = () => {} }) {
     const rooms = new Map();
     const players = new Map(); // key -> player
     const keys = new Map(); // friend code -> key
@@ -21,7 +21,7 @@ const Lobby = (() => {
     const friends = (a, b) => Boolean(a && b) && a.friends.has(b.id) && b.friends.has(a.id);
     const box = (id, at) => { if (!mail.has(id)) mail.set(id, { requests: [], accepted: [], at }); const m = mail.get(id); m.at = at; return m; };
 
-    function tell(room, at) { for (const s of room.people()) { const p = players.get(s.key); p?.send?.({ type: "room", room: room.view(s.key, at) }); } }
+    function tell(room, at) { for (const s of room.people()) { const p = players.get(s.key); p?.send?.({ type: "room", room: room.view(s.key, at, p.blocked) }); } }
     function tellFriends(p) {
       if (!p?.send) return;
       const list = [...p.friends].map(byId).filter((f) => f?.send && friends(p, f)).map((f) => ({ ...person(f), state: roomOf(f)?.playing() ? "busy" : "on" }));
@@ -106,6 +106,14 @@ const Lobby = (() => {
       },
       accept(p, { id }, at) { if (!mail.get(p.id)?.requests.some((r) => r.id === id)) return { error: "badFriend" }; befriend(p, id, at); return {}; },
       refuse(p, { id }) { if (!isId(id)) return {}; p.blocked.add(id); const m = mail.get(p.id); if (m) m.requests = m.requests.filter((r) => r.id !== id); tellRequests(p); return {}; },
+      allow(p, { id }) { p.blocked.delete(id); return {}; },
+      report(p, { id }, at) {
+        const room = roomOf(p), other = room?.state.seats.find((s) => s?.id === id);
+        if (!other || id === p.id || at - (p.reported?.[id] ?? -Infinity) < MINUTE) return {};
+        p.reported = { ...p.reported, [id]: at };
+        onReport({ at, by: p.id, about: id, name: other.name, said: room.state.lines.filter((line) => line.id === id).map((line) => line.text) });
+        return {};
+      },
       unfriend(p, { id }) { const other = byId(id); p.friends.delete(id); tellFriends(p); if (other) tellFriends(other); return {}; },
       invite(p, { id }, at) {
         const room = roomOf(p), other = byId(id);

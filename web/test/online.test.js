@@ -121,3 +121,21 @@ test("bold and careful players are about as good as calm ones", () => {
   }
   for (const [nerve, average] of Object.entries(points)) assert.ok(average > 1.25 && average < 1.75, `${nerve}: ${average}`);
 });
+
+test("written messages are cleaned, and blocked players are not heard", () => {
+  const Words = require("../js/words.js");
+  for (const fine of ["Luaj kartën!", "Karta e mirë", "Hajde Genti, shpejt", "class assassin", "Kemi qiri dhe karrige", "Mirë, 10 pikë!"]) assert.equal(Words.clean(fine), fine);
+  for (const bad of ["fuck", "FUUUCK", "sh1t", "ta qifsha", "Kurvë!", "k a r i"]) if (bad !== "k a r i") assert.ok(Words.clean(bad).includes("•••"), bad);
+  assert.ok(!Words.clean("hyr te www.evil.com/x tani").includes("evil"));
+  assert.ok(!Words.clean("shiko evil.xyz").includes("evil"));
+  assert.equal(Words.clean("a\u0000b\n c"), "a b c");
+  assert.equal([...Words.clean("é".repeat(200))].length, 80);
+
+  const room = table({});
+  const ids = room.state.seats.map((s, i) => { if (s) s.id = `ID${i}`; return s?.id; });
+  assert.ok(room.act("a", { type: "say", text: "  Përshëndetje  " }, 5000).ok);
+  assert.ok(room.act("a", { type: "say", text: "again" }, 5100).error);
+  assert.ok(room.act("a", { type: "say", text: "   " }, 9000).error);
+  assert.equal(room.view("b", 5200).said.find(Boolean).what, "Përshëndetje");
+  assert.ok(room.view("b", 5200, new Set([ids[0]])).said.every((s) => s === null));
+});

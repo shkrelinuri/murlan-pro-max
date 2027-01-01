@@ -99,3 +99,18 @@ test("the time for a turn is what the table chose", () => {
   for (let i = 0; i < 400; i++) { lobby.tick(now += 950); const r = a.last("room").room; if (r.match.turn === 0) { assert.equal(r.total, 20000); return; } }
   assert.fail("never my turn");
 });
+
+test("a report carries what that player wrote, once", () => {
+  const reports = [];
+  let n = 0;
+  const lobby = Lobby.create({ idOf: (key) => key.slice(0, 8).toUpperCase(), newKey: () => `${"abcdefgh"[n++].repeat(8)}0123456789abcdef`, random: (max) => Math.floor(Math.random() * max), onReport: (r) => reports.push(r) });
+  const a = lobby.connect({ who: { name: "Arta" } }, () => {}, 0), b = lobby.connect({ who: { name: "Genti" } }, () => {}, 0);
+  lobby.handle(a, { type: "create" }, 1);
+  lobby.handle(b, { type: "join", code: a.code }, 2);
+  lobby.handle(b, { type: "say", text: "something rude" }, 5000);
+  lobby.handle(a, { type: "report", id: b.id }, 6000);
+  lobby.handle(a, { type: "report", id: b.id }, 6100);
+  lobby.handle(a, { type: "report", id: "ZZZZZZZZ" }, 6200);
+  assert.equal(reports.length, 1);
+  assert.deepEqual(reports[0].said, ["something rude"]);
+});

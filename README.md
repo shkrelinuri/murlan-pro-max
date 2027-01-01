@@ -51,7 +51,7 @@ An equal player averages 1.5 points a hand. Over 300 hands against three medium 
 
 ## Online
 
-The server holds all the cards and checks every move. A player only ever receives their own hand. Whoever drops out is played by the computer until they come back. There is no open chat, only ready-made phrases.
+The server holds all the cards and checks every move. A player only ever receives their own hand. Whoever drops out is played by the computer until they come back. Players can write to each other. The server hides common bad words and links, players can block and report each other, and messages from others can be turned off.
 
 Friends work without a database. A player has a secret key on their device, and their friend code is made from it. Each device keeps its own list, and two players only see each other when both lists agree.
 
@@ -64,6 +64,7 @@ web/js/rules.js     combinations and what beats what
 web/js/game.js      turns, going out, teams, the swap and points
 web/js/bot.js       the computer players
 web/js/room.js      one online table, used by the server
+web/js/words.js     the filter for messages
 web/js/lobby.js     who is connected, friends and tables, used by the server
 web/js/economy.js   coins, the shop, tasks and the hand of the day
 web/js/cup.js       the cup and the opponents

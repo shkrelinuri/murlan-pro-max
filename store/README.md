@@ -55,7 +55,7 @@ There are already apps called Murlan, Murlan Pro and Murlan Online, and the App 
 | Ads | No |
 | Data collected | None. Change this when online play or a database is connected |
 | Gambling or simulated gambling | No |
-| Chat or content from users | No for now. With online play: names only, no chat, and requests can be refused for good |
+| Chat or content from users | No for now. With online play: yes. There is a filter, block, report and a switch to turn messages off. Reports are written to the server log as lines starting with REPORT, and someone has to read them |
 | Privacy policy | The address of `web/privacy.html` once the page is online |
 | Login needed to review | No |
 

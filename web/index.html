@@ -2,7 +2,7 @@
 <html lang="sq">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <title>Murlan</title>
   <meta name="description" content="Luaj Murlan kundër kompjuterit. Play Murlan, the Albanian card game, against three computer players.">
   <meta name="theme-color" content="#123c2a">
@@ -150,7 +150,16 @@
     <div class="stack"><button type="button" id="mute"></button><a class="button" href="#rules" data-text="rules"></a><a class="button" href="#options" data-text="options"></a><button type="button" id="menu-leave" data-text="leave"></button><button type="button" class="main" data-close data-text="close"></button></div>
   </dialog>
 
-  <dialog id="say" aria-labelledby="say-title"><h2 id="say-title" data-text="say"></h2><div id="phrases"></div></dialog>
+  <dialog id="say" aria-labelledby="say-title">
+    <h2 id="say-title" tabindex="-1" autofocus data-text="say"></h2>
+    <ul id="chat"></ul>
+    <form id="say-form" class="join"><input id="say-text" maxlength="80" autocomplete="off" enterkeyhint="send"><button class="main" data-text="sendIt"></button></form>
+    <div id="phrases"></div>
+    <p class="small" data-text="chatNote"></p>
+    <button type="button" class="big" data-close data-text="close"></button>
+  </dialog>
+
+  <dialog id="player" aria-labelledby="player-name"><div id="player-body"></div></dialog>
 
   <dialog id="end" aria-labelledby="end-title">
     <h2 id="end-title"></h2>

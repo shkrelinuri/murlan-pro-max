@@ -56,6 +56,8 @@ function sitDown(how, next) {
   message = "";
   under = null;
   drawnTable = dealtRound = "";
+  chat = [];
+  unread = false;
   if (how !== "online") save();
   goTo("game");
 }

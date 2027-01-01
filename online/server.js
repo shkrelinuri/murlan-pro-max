@@ -9,7 +9,7 @@ const SIGNS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const idOf = (key) => [...createHash("sha256").update(`friend ${key}`).digest().subarray(0, 8)].map((b) => SIGNS[b % 32]).join("");
 
 function serve({ port = Number(process.env.PORT || 4100), origins = (process.env.ORIGINS || "").split(",").filter(Boolean) } = {}) {
-  const lobby = Lobby.create({ idOf, newKey: () => randomBytes(18).toString("base64url"), random: randomInt });
+  const lobby = Lobby.create({ idOf, newKey: () => randomBytes(18).toString("base64url"), random: randomInt, onReport: (report) => console.log(`REPORT ${JSON.stringify(report)}`) });
   const server = http.createServer((request, response) => {
     response.writeHead(request.url === "/health" ? 200 : 404, { "content-type": "application/json" });
     response.end(JSON.stringify({ ok: request.url === "/health", tables: lobby.rooms.size }));
