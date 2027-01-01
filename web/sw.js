@@ -1,5 +1,5 @@
 // Keeps a copy of the game so it opens without internet. The newest version is used whenever there is a connection.
-const STORE = "murlan-4";
+const STORE = "murlan-5";
 const FILES = ["./", "index.html", "style.css", "privacy.html", "manifest.webmanifest", "fonts/alfa-slab-one.woff2", "fonts/archivo.woff2", "icons/icon-192.png",
   ...["config", "text", "text-more", "rules", "game", "bot", "art", "sound", "account", "stats", "economy", "payments", "native", "cup", "app", "hand", "screens", "online", "friends", "start"].map((name) => `js/${name}.js`)];
 self.addEventListener("install", (event) => event.waitUntil(caches.open(STORE).then((store) => store.addAll(FILES)).then(() => self.skipWaiting())));
