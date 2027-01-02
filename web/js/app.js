@@ -27,6 +27,7 @@ let drawnTable = "";
 let dealtRound = "";
 let timer;
 let signingUp = false;
+let afterLogin = "home";
 let chosenFace = 0;
 
 function loadPlayer() {
@@ -51,7 +52,18 @@ function save() {
   if (mode === "solo") solo = match;
   if (mode === "daily") wallet.daily = { ...wallet.daily, match };
   if (mode === "cup" && wallet.cup) wallet.cup = { ...wallet.cup, match };
-  return Account.save({ options, stats, match: solo, profile, wallet, net });
+  const kept = Account.save({ options, stats, match: solo, profile, wallet, net });
+  if (Account.waiting() && !sending) sending = setTimeout(syncNow, 15000);
+  return kept;
+}
+// Sends the save to the server and takes a newer one from another device, but never in the middle of a match.
+let sending = null;
+async function syncNow(last = false) {
+  clearTimeout(sending);
+  sending = null;
+  if (!Account.token()) return;
+  const { changed, out } = await Account.sync(() => screen !== "game" && !Online.room() && !document.querySelector("dialog[open]"), last === true);
+  if (changed || out) { const where = screen; loadPlayer(); if (out) toast(t().loggedOut); if (where !== "login") show(where); }
 }
 function newMatch() { return { ...Game.start({ target: Number(options.target), swap: options.swap, teams: options.teams }), cast: Cup.cast(3, profile?.avatar) }; }
 const levelNow = () => (mode === "solo" ? options.level : mode === "cup" ? Cup.ROUNDS[wallet.cup.round].level : "medium");
@@ -73,6 +85,10 @@ function make(tag, props = {}, ...children) {
   node.append(...children);
   return node;
 }
+const saveLater = () => { if (document.hidden) syncNow(true); };
+document.addEventListener("visibilitychange", saveLater);
+addEventListener("online", () => syncNow());
+
 const avatar = (i) => make("span", { className: "avatar", innerHTML: Art.face(i) });
 
 const isJoker = (c) => c.value >= Rules.BLACK_JOKER;
@@ -243,16 +259,17 @@ $("login-form").addEventListener("submit", async (event) => {
   const result = await (signingUp ? Account.signUp(details) : Account.logIn(details)).catch(() => ({ error: "noCrypto" }));
   $("login-go").disabled = false;
   if (result.error) {
-    $("login-error").textContent = t().errors[result.error];
+    $("login-error").textContent = t().errors[result.error] || t().errors.noServer;
     $(["badPassword", "wrong"].includes(result.error) ? "password" : "username").focus();
     return;
   }
   $("login-form").reset();
   loadPlayer();
   save();
-  goTo("home");
+  goTo(afterLogin);
+  afterLogin = "home";
 });
-$("without").addEventListener("click", () => goTo("home"));
+$("without").addEventListener("click", () => { goTo(afterLogin); afterLogin = "home"; });
 
 // ---------- profile
 
@@ -280,10 +297,17 @@ function drawProfile() {
 }
 $("guest-up").addEventListener("click", () => { signingUp = true; });
 $("guest-in").addEventListener("click", () => { signingUp = false; });
-$("log-out").addEventListener("click", () => { save(); Account.logOut(); loadPlayer(); goTo("home"); });
+$("log-out").addEventListener("click", async () => {
+  save();
+  $("log-out").disabled = true;
+  await Account.logOut();
+  $("log-out").disabled = false;
+  loadPlayer();
+  goTo("home");
+});
 $("remove").addEventListener("click", async () => {
   if (!(await ask(t().removeSure, t().removeYes, t().cancel, true))) return;
-  Account.remove();
+  if ((await Account.remove()).error) { toast(t().errors.noServer); return; }
   loadPlayer();
   goTo("home");
 });

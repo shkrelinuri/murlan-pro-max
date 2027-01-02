@@ -36,7 +36,7 @@ function drawHome() {
     return make("li", { className: done ? "done" : "" }, make("b", { textContent: t().task[task.key] }), prize, track);
   }));
 }
-$("account").addEventListener("click", () => { signingUp = false; goTo(Account.loggedIn() ? "profile" : "login"); });
+$("account").addEventListener("click", () => { signingUp = false; afterLogin = "home"; goTo(Account.loggedIn() ? "profile" : "login"); });
 $("language").addEventListener("click", () => { options.lang = options.lang === "sq" ? "en" : "sq"; save(); drawScreen(); });
 $("resume").addEventListener("click", () => { if (Online.playing()) Online.back(); else sitDown("solo", solo); });
 $("daily").addEventListener("click", () => {

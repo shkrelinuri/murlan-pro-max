@@ -1,50 +1,44 @@
-// Online tables and friends over WebSocket. Everything is in memory: no accounts and no database.
+// Accounts, friends and online tables on any computer with Node. Accounts are kept in one SQLite file.
 const http = require("node:http");
-const { randomBytes, randomInt, createHash } = require("node:crypto");
+const { DatabaseSync } = require("node:sqlite");
 const { WebSocketServer } = require("ws");
-const Lobby = require("../web/js/lobby.js");
+const Hall = require("./hall.js");
 
-// The friend code is made from the secret key, so it stays the same when the server restarts.
-const SIGNS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-const idOf = (key) => [...createHash("sha256").update(`friend ${key}`).digest().subarray(0, 8)].map((b) => SIGNS[b % 32]).join("");
+function database(file) {
+  const sqlite = new DatabaseSync(file);
+  sqlite.exec("PRAGMA journal_mode = WAL");
+  return { all: (sql, ...values) => sqlite.prepare(sql).all(...values), run: (sql, ...values) => { sqlite.prepare(sql).run(...values); }, close: () => sqlite.close() };
+}
 
-function serve({ port = Number(process.env.PORT || 4100), origins = (process.env.ORIGINS || "").split(",").filter(Boolean) } = {}) {
-  const lobby = Lobby.create({ idOf, newKey: () => randomBytes(18).toString("base64url"), random: randomInt, onReport: (report) => console.log(`REPORT ${JSON.stringify(report)}`) });
+function serve({ port = Number(process.env.PORT || 4100), file = process.env.DATA || "murlan.db", behindProxy = process.env.BEHIND_PROXY === "1" } = {}) {
+  const db = database(file);
+  const hall = Hall.create(db);
+  // Behind a proxy the last address in the list is the one the proxy saw itself.
+  const ipOf = (request) => (behindProxy && String(request.headers["x-forwarded-for"] || "").split(",").pop().trim()) || request.socket.remoteAddress;
+
   const server = http.createServer((request, response) => {
-    response.writeHead(request.url === "/health" ? 200 : 404, { "content-type": "application/json" });
-    response.end(JSON.stringify({ ok: request.url === "/health", tables: lobby.rooms.size }));
-  });
-  const sockets = new WebSocketServer({ server, maxPayload: 8192, verifyClient: ({ origin }) => !origins.length || !origin || origins.includes(origin) });
-
-  sockets.on("connection", (socket) => {
-    let player = null, spent = 0;
-    // null means the same player opened the game somewhere else.
-    const send = (message) => { if (message === null) socket.close(4000); else if (socket.readyState === 1) socket.send(JSON.stringify(message)); };
-    const calm = setInterval(() => { spent = 0; }, 5000);
-    socket.alive = true;
-    socket.on("pong", () => { socket.alive = true; });
-    socket.on("error", () => {});
-    socket.on("message", (data) => {
-      if (++spent > 40) { socket.close(1008); return; }
-      let message;
-      try { message = JSON.parse(data); } catch { return; }
-      if (!message || typeof message !== "object") return;
-      try {
-        if (!player) { if (message.type === "hello") player = lobby.connect(message, send, Date.now()); } else if (player.send === send) lobby.handle(player, message, Date.now());
-      } catch (error) { console.error(error); send({ type: "error", error: "unknown" }); }
+    const parts = [];
+    let size = 0;
+    request.on("data", (part) => { size += part.length; if (size > Hall.LONGEST) { response.writeHead(413, { connection: "close" }).end(); request.destroy(); } else parts.push(part); });
+    request.on("error", () => {});
+    request.on("end", async () => {
+      const { status, headers, body } = await hall.ask({ method: request.method, path: request.url.split("?")[0], text: Buffer.concat(parts).toString(), authorization: request.headers.authorization, ip: ipOf(request) });
+      response.writeHead(status, headers).end(body);
     });
-    socket.on("close", () => { clearInterval(calm); if (player) lobby.disconnect(player, send, Date.now()); });
+  });
+  const sockets = new WebSocketServer({ server, maxPayload: 8192 });
+  sockets.on("connection", (socket) => {
+    const link = hall.connect((text) => { if (socket.readyState === 1) socket.send(text); }, (code) => socket.close(code));
+    socket.on("error", () => {});
+    socket.on("message", (data) => link.hear(data.toString()));
+    socket.on("close", link.gone);
   });
 
-  const beat = setInterval(() => lobby.tick(Date.now()), 200);
-  const pulse = setInterval(() => {
-    lobby.sweep(Date.now());
-    for (const socket of sockets.clients) { if (!socket.alive) { socket.terminate(); continue; } socket.alive = false; socket.ping(); }
-  }, 30000);
-
+  const beat = setInterval(hall.tick, 200);
+  const pulse = setInterval(hall.sweep, 30000);
   return new Promise((ready) => server.listen(port, () => ready({
     port: server.address().port,
-    close: () => { clearInterval(beat); clearInterval(pulse); for (const s of sockets.clients) s.terminate(); return new Promise((done) => server.close(done)); },
+    close: () => { clearInterval(beat); clearInterval(pulse); for (const s of sockets.clients) s.terminate(); server.closeAllConnections(); return new Promise((done) => server.close(() => { db.close(); done(); })); },
   })));
 }
 

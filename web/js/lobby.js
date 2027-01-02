@@ -9,11 +9,12 @@ const Lobby = (() => {
   const ids = (list) => new Set(Array.isArray(list) ? list.slice(0, 200).filter(isId) : []);
 
   // idOf turns a player's secret key into the code they give to friends. random(n) is a whole number below n.
-  function create({ idOf, newKey, random, maxRooms = 2000, onReport = () => {} }) {
+  function create({ idOf, newKey, random, maxRooms = 2000, onReport = () => {}, mail: kept = [], onMail = () => {} }) {
     const rooms = new Map();
     const players = new Map(); // key -> player
     const keys = new Map(); // friend code -> key
-    const mail = new Map(); // friend code -> { requests, accepted }: waits for people who are not connected
+    const mail = new Map(kept); // friend code -> { requests, accepted }: waits for people who are not connected
+    const keep = (id) => onMail(id, mail.get(id) || null); // the server writes it down, so it survives a restart
 
     const byId = (id) => players.get(keys.get(id));
     const person = (p) => ({ id: p.id, ...p.who });
@@ -38,7 +39,7 @@ const Lobby = (() => {
       players.set(key, p);
       keys.set(p.id, key);
       send({ type: "hello", key, id: p.id });
-      for (const friend of mail.get(p.id)?.accepted.splice(0) || []) { p.friends.add(friend.id); send({ type: "friend", person: friend }); }
+      for (const friend of mail.get(p.id)?.accepted.splice(0) || []) { p.friends.add(friend.id); send({ type: "friend", person: friend }); keep(p.id); }
       tellRequests(p);
       const room = roomOf(p);
       if (room && room.join(key, { ...p.who, id: p.id }, at).ok) tell(room, at); else p.code = null;
@@ -78,11 +79,11 @@ const Lobby = (() => {
     function befriend(a, id, at) {
       const b = byId(id), m = mail.get(a.id);
       const from = m?.requests.find((r) => r.id === id);
-      if (m) m.requests = m.requests.filter((r) => r.id !== id);
+      if (m) { m.requests = m.requests.filter((r) => r.id !== id); keep(a.id); }
       a.friends.add(id);
       a.send?.({ type: "friend", person: b ? person(b) : from });
       if (b) b.friends.add(a.id);
-      if (b?.send) b.send({ type: "friend", person: person(a) }); else { const other = box(id, at); if (other.accepted.length < 50) other.accepted.push(person(a)); }
+      if (b?.send) b.send({ type: "friend", person: person(a) }); else { const other = box(id, at); if (other.accepted.length < 50) other.accepted.push(person(a)); keep(id); }
       tellRequests(a);
       around(a);
     }
@@ -100,12 +101,13 @@ const Lobby = (() => {
         // Answers the same whether or not the code exists, so nobody can look for codes.
         const m = box(id, at);
         m.requests = [...m.requests.filter((r) => r.id !== p.id), person(p)].slice(-30);
+        keep(id);
         if (other?.send) tellRequests(other);
         p.send({ type: "asked", id });
         return {};
       },
       accept(p, { id }, at) { if (!mail.get(p.id)?.requests.some((r) => r.id === id)) return { error: "badFriend" }; befriend(p, id, at); return {}; },
-      refuse(p, { id }) { if (!isId(id)) return {}; p.blocked.add(id); const m = mail.get(p.id); if (m) m.requests = m.requests.filter((r) => r.id !== id); tellRequests(p); return {}; },
+      refuse(p, { id }) { if (!isId(id)) return {}; p.blocked.add(id); const m = mail.get(p.id); if (m) { m.requests = m.requests.filter((r) => r.id !== id); keep(p.id); } tellRequests(p); return {}; },
       allow(p, { id }) { p.blocked.delete(id); return {}; },
       report(p, { id }, at) {
         const room = roomOf(p), other = room?.state.seats.find((s) => s?.id === id);
@@ -168,8 +170,8 @@ const Lobby = (() => {
     }
     function sweep(at) {
       for (const [key, p] of players) if (!p.send && at - p.goneAt > 10 * MINUTE) { players.delete(key); keys.delete(p.id); }
-      for (const [id, m] of mail) if (at - m.at > WEEK || (!m.requests.length && !m.accepted.length)) mail.delete(id);
-      while (mail.size > 50000) mail.delete(mail.keys().next().value);
+      for (const [id, m] of mail) if (at - m.at > WEEK || (!m.requests.length && !m.accepted.length)) { mail.delete(id); keep(id); }
+      while (mail.size > 50000) { const id = mail.keys().next().value; mail.delete(id); keep(id); }
     }
     return { connect, disconnect, handle, tick, sweep, rooms, players };
   }

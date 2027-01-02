@@ -9,3 +9,7 @@ android/.gradle/
 
 .next/
 out/
+*.db
+*.db-shm
+*.db-wal
+.wrangler/

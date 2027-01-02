@@ -53,9 +53,9 @@ There are already apps called Murlan, Murlan Pro and Murlan Online, and the App 
 | Category | Games, Card |
 | Price | Free |
 | Ads | No |
-| Data collected | None. Change this when online play or a database is connected |
+| Data collected | With the server connected: username, game progress and messages to other players, used only to run the game, sent encrypted, and deleted with the account. Without it: none |
 | Gambling or simulated gambling | No |
-| Chat or content from users | No for now. With online play: yes. There is a filter, block, report and a switch to turn messages off. Reports are written to the server log as lines starting with REPORT, and someone has to read them |
+| Chat or content from users | No for now. With online play: yes. There is a filter, block, report and a switch to turn messages off. Reports are kept in the `reports` table and the server log, and someone has to read them |
 | Privacy policy | The address of `web/privacy.html` once the page is online |
 | Login needed to review | No |
 
@@ -76,6 +76,5 @@ There are already apps called Murlan, Murlan Pro and Murlan Online, and the App 
 
 ## Connecting the rest
 
-- **Online:** run `online/` on a server with https, then put its `wss://` address in `web/js/config.js`. The button appears by itself.
+- **Online and accounts:** `cd online && npx wrangler deploy` for Cloudflare, or run `online/` on any server with https. Then put its `wss://` address in `web/js/config.js`. The button appears by itself and accounts move to the server.
 - **Payments:** `web/js/payments.js`. The products are `plus`, `coins500` and `coins1500`. Plus and the coin packs appear when `connected` is true.
-- **Database:** `web/js/account.js`.

@@ -6,8 +6,17 @@ const Online = (() => {
   let here = []; // friends who are connected
   let requests = [];
   let due = 0, total = 0, lastSecond = -1;
+  let heard = 0;
+  // Remembers on this device that a match is on, so closing the game by accident brings you back to the table.
+  const SEAT = "murlan-seat";
+  const seated = (value) => { try { if (value === undefined) return localStorage.getItem(SEAT) === "1"; if (value) localStorage.setItem(SEAT, "1"); else localStorage.removeItem(SEAT); } catch { /* nothing is kept */ } return false; };
   const canUse = () => Boolean(CONFIG.server) || typeof Demo !== "undefined";
   const who = () => ({ name: profile.name, avatar: profile.avatar });
+
+  // Back from another app or from no internet: don't wait for the next try.
+  const hurry = () => { if (status === "lost" && !document.hidden) { tries = 0; connect(); } };
+  addEventListener("online", hurry);
+  document.addEventListener("visibilitychange", hurry);
 
   function connect() {
     if (!canUse() || (socket && socket.readyState < 2)) return;
@@ -15,8 +24,8 @@ const Online = (() => {
     status = "connecting";
     clearTimeout(retry);
     const mine = socket = typeof Demo !== "undefined" ? Demo.socket() : new WebSocket(CONFIG.server);
-    mine.onopen = () => mine.send(JSON.stringify({ type: "hello", key: net.key, who: who(), friends: net.friends.map((f) => f.id), blocked: net.blocked }));
-    mine.onmessage = (event) => { if (socket === mine) hear(JSON.parse(event.data)); };
+    mine.onopen = () => mine.send(JSON.stringify({ type: "hello", key: net.key, token: Account.token(), who: who(), friends: net.friends.map((f) => f.id), blocked: net.blocked }));
+    mine.onmessage = (event) => { if (socket === mine) { heard = Date.now(); hear(JSON.parse(event.data)); } };
     mine.onclose = (event) => {
       if (socket !== mine) return;
       socket = null;
@@ -29,6 +38,13 @@ const Online = (() => {
       retry = setTimeout(connect, Math.min(15000, 800 * 2 ** tries++));
     };
   }
+  // A phone that changes network often doesn't notice that the connection is gone. Asking now and then shows it.
+  if (typeof Demo === "undefined") setInterval(() => {
+    if (socket?.readyState !== 1 || status !== "on") return;
+    const asked = Date.now(), mine = socket;
+    mine.send('{"type":"ping"}');
+    setTimeout(() => { if (socket === mine && heard < asked && !document.hidden) { const drop = mine.onclose; mine.onclose = null; mine.close(); drop({ code: 1006 }); } }, 8000);
+  }, 25000);
   const redraw = () => { if (screen === "online") drawOnline(); if (screen === "friends") drawFriends(); badge(); };
   function badge() { const bar = $("bar-friends"); bar.hidden = !canOnline(); if (requests.length) bar.dataset.count = requests.length; else delete bar.dataset.count; }
   function send(data) {
@@ -71,6 +87,7 @@ const Online = (() => {
     const before = room;
     room = next;
     problem = "";
+    seated(playing());
     total = next.total;
     due = next.left === null ? 0 : Date.now() + next.left;
     if (!next.match || (next.match.phase === "over" && mode !== "online")) { if (mode === "online" && !next.match) sitOut(); redraw(); if (screen === "game" && !next.match) goTo("online"); return; }
@@ -123,7 +140,7 @@ const Online = (() => {
   setInterval(() => { if (room && due) paint(); }, 100);
 
   function sitOut() { if (mode === "online") { mode = "solo"; match = solo; } }
-  function leave() { send({ type: "leave" }); room = null; due = 0; sitOut(); }
+  function leave() { send({ type: "leave" }); seated(false); room = null; due = 0; sitOut(); }
   function next() {
     if (match.phase === "over") { $("end").close(); sitOut(); goTo("online"); return; }
     send({ type: "next" });
@@ -142,7 +159,7 @@ const Online = (() => {
     block(id) { net = { ...net, friends: net.friends.filter((f) => f.id !== id), asked: net.asked.filter((f) => f.id !== id), blocked: [...new Set([...net.blocked, id])].slice(-200) }; save(); send({ type: "unfriend", id }); send({ type: "refuse", id }); },
     unblock(id) { net = { ...net, blocked: net.blocked.filter((x) => x !== id) }; save(); send({ type: "allow", id }); },
     // Another account on this device is another player.
-    restart() { const old = socket; socket = null; wanted = false; room = null; here = []; requests = []; clearTimeout(retry); status = "off"; old?.close(); if (net.friends.length || net.asked.length) connect(); badge(); },
+    restart() { const old = socket; socket = null; wanted = false; room = null; here = []; requests = []; clearTimeout(retry); status = "off"; old?.close(); if (net.friends.length || net.asked.length || seated()) connect(); badge(); },
   };
 })();
 const tableOptions = () => ({ target: options.target, teams: options.teams, swap: options.swap, seconds: options.seconds });
@@ -170,7 +187,10 @@ function drawOnline() {
   }
 
   const old = { name: $("online-name")?.value, code: $("online-code")?.value };
-  const name = make("input", { id: "online-name", maxLength: 16, autocomplete: "nickname", value: old.name ?? profile.name });
+  const inside = Account.loggedIn();
+  const name = make("input", { id: "online-name", maxLength: 16, autocomplete: "nickname", value: inside ? profile.name : old.name ?? profile.name, disabled: inside });
+  const account = inside || !CONFIG.server ? [] : [make("div", { className: "notice stack-tight" }, make("p", { textContent: t().onlineAccount }), make("div", { className: "row" },
+    button(t().signUp, () => { signingUp = true; afterLogin = "online"; goTo("login"); }, ""), button(t().logIn, () => { signingUp = false; afterLogin = "online"; goTo("login"); }, "")))];
   const code = make("input", { id: "online-code", maxLength: 5, autocomplete: "off", value: old.code ?? "", className: "code-in" });
   code.setAttribute("autocapitalize", "characters");
   const go = (data) => {
@@ -191,6 +211,6 @@ function drawOnline() {
   const hereNow = net.friends.filter((f) => Online.stateOf(f.id) !== "off");
   body.replaceChildren(...(typeof Demo !== "undefined" ? [make("p", { className: "notice", textContent: t().demo })] : []), make("p", { textContent: t().onlineLead }), ...(off ? [make("p", { className: "notice", textContent: t().notOpen })] : []),
     ...(hereNow.length ? [make("ul", { className: "people" }, ...hereNow.map((f) => friendRow(f, [inviteButton(f)])))] : []),
-    make("label", { htmlFor: "online-name", textContent: t().yourName }), name, settings, create, quick,
+    make("label", { htmlFor: "online-name", textContent: t().yourName }), name, ...account, settings, create, quick,
     make("label", { htmlFor: "online-code", textContent: t().joinTable }), form, note, make("p", { className: "small", textContent: state }));
 }

@@ -16,7 +16,7 @@ async function until(check) {
 }
 
 test("two friends share a table, see only their own cards, and can come back", async () => {
-  const server = await serve({ port: 0 });
+  const server = await serve({ port: 0, file: ":memory:" });
   try {
     const a = player(server.port, "Arta"), b = player(server.port, "Genti");
     await until(() => a.key && b.key);

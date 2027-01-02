@@ -2,9 +2,9 @@
   "name": "murlan-online",
   "version": "1.0.0",
   "private": true,
-  "description": "Online tables for Murlan",
+  "description": "Accounts, friends and online tables for Murlan",
   "main": "server.js",
   "scripts": { "start": "node server.js", "test": "node --test" },
-  "engines": { "node": ">=20" },
+  "engines": { "node": ">=22.13" },
   "dependencies": { "ws": "^8.18.0" }
 }

@@ -1,6 +1,9 @@
 // Everything is loaded: open the saved game and the first screen.
+// With a server, accounts are no longer only in this browser.
+if (CONFIG.server) for (const text of Object.values(TEXT)) { const { errors, ...rest } = text.withServer; Object.assign(text, rest); Object.assign(text.errors, errors); }
 loadPlayer();
 show(location.hash.slice(1));
+syncNow();
 Native.start({
   // The back button on Android. Returns false when there is nothing to go back to.
   back() {
@@ -13,5 +16,5 @@ Native.start({
     return true;
   },
   pause() { clearTimeout(timer); save(); },
-  resume() { if (screen === "home") drawHome(); if (screen === "game") run(); },
+  resume() { syncNow(); if (screen === "home") drawHome(); if (screen === "game") run(); },
 });

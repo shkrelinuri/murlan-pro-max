@@ -25,17 +25,23 @@ The Albanian card game, for the browser, Android and iPhone. In Albanian and Eng
 
 ## Accounts
 
-There is no database yet. Accounts are kept in the browser, with a salted hash in place of the password, so they don't work on another device. Everything about them is in `web/js/account.js`, which is the only file to change when they move to a server.
+A username and a password, or no account at all: everything can be played as a guest. What was played as a guest moves into a new account.
+
+With the server running, an account works on every device. The game keeps a copy and works offline, then sends what is new. If two devices played at the same time, the save with more hands wins. Passwords are stored as a salted PBKDF2 hash, logins as the hash of a random token, and guessing is limited. A name with an account can only be used at a table by that account.
+
+Without a server, accounts stay in the browser.
 
 ## Run it
 
 Open `web/index.html` in a browser. There is nothing to install.
 
-To try online play, start the server and put `ws://localhost:4100` in `web/js/config.js`:
+To try accounts and online play, start the server (Node 22.13 or newer) and put `ws://localhost:4100` in `web/js/config.js`:
 
 ```sh
 cd online && npm install && npm start
 ```
+
+The same server runs on Cloudflare, with a durable object for the tables and its SQLite for the accounts: `cd online && npx wrangler deploy`.
 
 The phone apps are the same page inside [Capacitor](https://capacitorjs.com). The "Apps" workflow builds them on GitHub, and an Android app to try is attached to each run. Getting them into the stores is in [store/README.md](store/README.md).
 
@@ -53,7 +59,7 @@ An equal player averages 1.5 points a hand. Over 300 hands against three medium 
 
 The server holds all the cards and checks every move. A player only ever receives their own hand. Whoever drops out is played by the computer until they come back. Players can write to each other. The server hides common bad words and links, players can block and report each other, and messages from others can be turned off.
 
-Friends work without a database. A player has a secret key on their device, and their friend code is made from it. Each device keeps its own list, and two players only see each other when both lists agree.
+A player has a secret key, and their friend code is made from it. The key and the friend list are part of the save, so they follow an account to another device. Two players only see each other when both lists agree.
 
 `preview/demo.js` is a pretend server that runs inside the page, to look at online play without starting one.
 
@@ -70,7 +76,7 @@ web/js/economy.js   coins, the shop, tasks and the hand of the day
 web/js/cup.js       the cup and the opponents
 web/js/hand.js      picking and moving cards, and looking back at a hand
 web/js/stats.js     totals, ranks and badges
-web/js/account.js   logging in, and saving for guests and accounts
+web/js/account.js   logging in, saving, and keeping devices the same
 web/js/payments.js  where paid items will be connected
 web/js/app.js       the table, profile and options
 web/js/screens.js   home, shop, lessons
@@ -78,7 +84,10 @@ web/js/online.js    the player's side of online play, with the clock
 web/js/friends.js   the friends screen
 web/js/art.js       suits, faces and the woven card backs
 web/test/           tests, including whole matches played by the computer
-online/             the online server
+online/hall.js      accounts, friends and tables together, used by both servers
+online/accounts.js  signing up, logging in and saves
+online/server.js    the server on Node
+online/worker.js    the server on Cloudflare
 app/                the Android and iPhone projects
 store/              pictures and text for the stores
 server/, client/    an earlier Socket.IO server and Flutter app, no longer used
@@ -91,7 +100,7 @@ cd online && npm install && npm test
 
 ## Next
 
-A server for online play, a database for accounts, and payments.
+Logging in with Google, Apple and Facebook, and payments.
 
 ## Author
 

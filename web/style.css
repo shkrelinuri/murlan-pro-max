@@ -230,7 +230,7 @@ button.pic { min-height: 0; padding: 0; border: 0; border-radius: 50%; font-weig
 .code-in { text-transform: uppercase; font-weight: 700; }
 .code { font: 400 52px/1 var(--title); text-align: center; padding: 8px 0; }
 .seats { display: grid; gap: 8px; } .seats li { display: flex; align-items: center; gap: 12px; } .seats b { flex: 1; } .seats .free { color: #5d544b; } .seats .free .avatar { background: #e9e1d1; border: 2px dashed #a59a88; }
-.notice { padding: 12px 14px; border-radius: 8px; background: #f3e6c4; }
+.notice { padding: 12px 14px; border-radius: 8px; background: #f3e6c4; } .stack-tight { display: grid; gap: 10px; }
 
 /* Learning */
 #lesson { display: grid; gap: 14px; max-width: 520px; margin: 0 auto; }
