@@ -5,7 +5,13 @@ const Game = (() => {
   const TARGETS = [11, 21, 31, 41, 51];
   const POINTS = [3, 2, 1, 0];
   const OPENING = "3S";
-  const DEFAULTS = { target: 21, swap: true, teams: false };
+  const DUEL = [3, 0], DUEL_CARDS = 14;
+  const DEFAULTS = { target: 21, swap: true, teams: false, players: 4 };
+
+  // One against one uses two seats across the table. The other two stay empty, and so does the rest of the deck.
+  const isDuel = (match) => match.settings.players === 2;
+  const seats = (match) => (isDuel(match) ? [0, 2] : [0, 1, 2, 3]);
+  const points = (match) => (isDuel(match) ? DUEL : POINTS);
 
   const copy = (match) => JSON.parse(JSON.stringify(match));
   const active = (match) => match.players.map((p, seat) => seat).filter((seat) => match.players[seat].hand.length > 0);
@@ -34,17 +40,21 @@ const Game = (() => {
     match.round += 1;
     match.dealer = (match.dealer + 1) % 4;
     for (const p of match.players) p.hand = [];
-    shuffle(R.deck(), random).forEach((c, i) => match.players[(match.dealer + 1 + i) % 4].hand.push(c));
+    const order = [1, 2, 3, 4].map((i) => (match.dealer + i) % 4).filter((seat) => seats(match).includes(seat));
+    const cards = shuffle(R.deck(), random);
+    (isDuel(match) ? cards.slice(0, DUEL_CARDS * 2) : cards).forEach((c, i) => match.players[order[i % order.length]].hand.push(c));
     for (const p of match.players) p.hand = R.sort(p.hand);
     Object.assign(match, { phase: "play", table: null, by: null, passed: [], out: [], used: [], last: [null, null, null, null], mustOpen: false, swap: null, raised: false, log: [], dealt: match.players.map((p) => p.hand) });
 
     if (match.round === 1) {
-      match.turn = match.players.findIndex((p) => p.hand.some((c) => c.id === OPENING));
+      // With two players the 3 of spades may not be dealt, so the lowest card starts.
+      match.opening = isDuel(match) ? R.sort(match.players.flatMap((p) => p.hand))[0].id : OPENING;
+      match.turn = match.players.findIndex((p) => p.hand.some((c) => c.id === match.opening));
       match.mustOpen = true;
       return match;
     }
 
-    const winner = previous[0], loser = previous[3];
+    const winner = previous[0], loser = previous[previous.length - 1];
     match.turn = loser;
     if (!match.settings.swap) return match;
     const hand = match.players[loser].hand;
@@ -88,7 +98,7 @@ const Game = (() => {
     if (!ids.length || cards.length !== ids.length || new Set(ids).size !== ids.length) return "notYourCards";
     const play = R.read(cards);
     if (!play) return "noCombination";
-    if (match.mustOpen && !ids.includes(OPENING)) return "mustOpen";
+    if (match.mustOpen && !ids.includes(match.opening || OPENING)) return "mustOpen";
     const table = match.table && R.read(match.table);
     if (R.beats(play, table)) return null;
     return play.kind === table.kind && play.size === table.size ? "tooLow" : "wrongKind";
@@ -143,7 +153,7 @@ const Game = (() => {
 
   function finish(match, lastSeat) {
     match.out.push(lastSeat);
-    match.out.forEach((seat, place) => { match.players[seat].score += POINTS[place]; });
+    match.out.forEach((seat, place) => { match.players[seat].score += points(match)[place]; });
     const there = match.players.map((p, seat) => seat).filter((seat) => total(match, seat) >= match.target);
     const sides = match.settings.teams ? new Set(there.map((seat) => seat % 2)).size : there.length;
     const higher = TARGETS.find((n) => n > match.target);
@@ -160,11 +170,11 @@ const Game = (() => {
   function seen(match, seat) {
     return {
       seat, hand: match.players[seat].hand, counts: match.players.map((p) => p.hand.length), scores: match.players.map((p) => p.score),
-      table: match.table, by: match.by, passed: match.passed, used: match.used, mustOpen: match.mustOpen, out: match.out, partner: partner(match, seat),
+      table: match.table, by: match.by, passed: match.passed, used: match.used, mustOpen: match.mustOpen, opening: parseInt(match.opening || OPENING, 10), out: match.out, partner: partner(match, seat),
     };
   }
 
-  return { start, deal, giveBack, returnable, check, play, pass, active, seen, partner, total, TARGETS, POINTS };
+  return { start, deal, giveBack, returnable, check, play, pass, active, seen, partner, total, seats, isDuel, points, TARGETS, POINTS };
 })();
 
 if (typeof module !== "undefined") module.exports = Game;

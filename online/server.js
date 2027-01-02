@@ -38,7 +38,7 @@ function serve({ port = Number(process.env.PORT || 4100), file = process.env.DAT
   const pulse = setInterval(hall.sweep, 30000);
   return new Promise((ready) => server.listen(port, () => ready({
     port: server.address().port,
-    close: () => { clearInterval(beat); clearInterval(pulse); for (const s of sockets.clients) s.terminate(); server.closeAllConnections(); return new Promise((done) => server.close(() => { db.close(); done(); })); },
+    close: () => { clearInterval(beat); clearInterval(pulse); const gone = [...sockets.clients].map((s) => new Promise((done) => { s.on("close", done); s.terminate(); })); server.closeAllConnections(); return Promise.all([...gone, new Promise((done) => server.close(done))]).then(() => { db.close(); }); },
   })));
 }
 

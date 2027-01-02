@@ -16,7 +16,7 @@ There are already apps called Murlan, Murlan Pro and Murlan Online, and the App 
 
 > Murlan, loja shqiptare me letra, pa reklama dhe pa internet.
 >
-> • Secili për vete ose dy kundër dy me partner
+> • Secili për vete, dy kundër dy me partner, ose një kundër një
 > • Tre nivele kundërshtarësh, që nuk i shohin kurrë letrat e tua
 > • Lojëra deri në 11, 21, 31 ose 51
 > • Kupa: tri raunde dhe një finale
@@ -33,7 +33,7 @@ There are already apps called Murlan, Murlan Pro and Murlan Online, and the App 
 
 > Murlan, the Albanian card game, with no ads and no internet needed.
 >
-> • Everyone alone, or two against two with a partner
+> • Everyone alone, two against two with a partner, or one against one
 > • Three levels of computer players that never see your cards
 > • Matches to 11, 21, 31 or 51
 > • The cup: three rounds and a final

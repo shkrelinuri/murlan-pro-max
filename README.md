@@ -9,7 +9,7 @@ The Albanian card game, for the browser, Android and iPhone. In Albanian and Eng
 ## The game
 
 - The full rules: singles, pairs, threes, fours, scales with a low or high ace, passing, going out, the card swap and matches to 11, 21, 31 and 51
-- Everyone alone, or two against two with a partner
+- Everyone alone, two against two with a partner, or one against one with 14 cards each
 - Three levels of computer players
 - A cup: three rounds against new opponents, easy to hard, with a final to win
 - Ten opponents, some bold and some careful, all about as good as each other

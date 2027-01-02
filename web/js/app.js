@@ -65,7 +65,11 @@ async function syncNow(last = false) {
   const { changed, out } = await Account.sync(() => screen !== "game" && !Online.room() && !document.querySelector("dialog[open]"), last === true);
   if (changed || out) { const where = screen; loadPlayer(); if (out) toast(t().loggedOut); if (where !== "login") show(where); }
 }
-function newMatch() { return { ...Game.start({ target: Number(options.target), swap: options.swap, teams: options.teams }), cast: Cup.cast(3, profile?.avatar) }; }
+// "Who plays" is one choice on the page: everyone alone, teams, or one against one.
+const kind = () => ({ teams: options.teams === true, players: options.teams === "duel" ? 2 : 4 });
+const kindOf = (settings) => (settings.players === 2 ? "duel" : Boolean(settings.teams));
+const others = () => Game.seats(match).filter((seat) => seat !== ME);
+function newMatch() { return { ...Game.start({ target: Number(options.target), swap: options.swap, ...kind() }), cast: Cup.cast(3, profile?.avatar) }; }
 const levelNow = () => (mode === "solo" ? options.level : mode === "cup" ? Cup.ROUNDS[wallet.cup.round].level : "medium");
 
 const t = () => TEXT[options.lang];
@@ -193,7 +197,7 @@ const toggle = (key, text, note) => make("label", { className: "switch" }, make(
 function changed(event) {
   const { name, type, value, checked } = event.target;
   if (!(name in DEFAULTS)) return;
-  options[name] = type === "checkbox" ? checked : name === "target" || name === "seconds" ? Number(value) : name === "teams" ? value === "true" : value;
+  options[name] = type === "checkbox" ? checked : name === "target" || name === "seconds" ? Number(value) : name === "teams" ? value === "duel" ? value : value === "true" : value;
   save();
   if (name === "sound") sound("first");
   if (name === "vibrate") buzz();
@@ -367,7 +371,8 @@ function draw() {
   const teams = match.settings.teams;
   $("target").textContent = mode === "daily" ? t().daily : mode === "cup" ? `${t().cup}: ${t().cupRounds[wallet.cup.round].toLowerCase()}` : teams ? t().teamScore(Game.total(match, 0), Game.total(match, 1), match.target) : t().to(match.target);
 
-  $("others").replaceChildren(...[1, 2, 3].map((seat) => {
+  $("others").classList.toggle("duel", Game.isDuel(match));
+  $("others").replaceChildren(...others().map((seat) => {
     const p = match.players[seat];
     const place = match.out.indexOf(seat);
     const last = match.last[seat];
@@ -377,6 +382,7 @@ function draw() {
     else if (place < 0) left.append(make("span", { className: "card back" }), t().cards(p.hand.length));
     const pic = make("button", { type: "button", className: "pic", onclick: () => openPlayer(seat) }, avatar(faceOf(seat)), make("span", { className: "score", textContent: p.score }));
     const node = make("div", { className: `seat${turn ? " turn" : ""}${place >= 0 || last === "pass" ? " quiet" : ""}` }, pic, make("strong", { textContent: nameOf(seat) }), left);
+    node.dataset.seat = seat;
     if (teams && seat === 2) node.append(make("span", { className: "small", textContent: t().partner }));
     if (mode === "online" && Online.seat(seat) && !Online.seat(seat).here) node.append(make("span", { className: "small", textContent: t().away }));
     const who = mode === "online" && Online.seat(seat);
@@ -474,6 +480,9 @@ function drawHand() {
   drawPicked();
 }
 
+// With two players the card that has to open is not always the 3 of spades.
+const opening = (key) => (Game.isDuel(match) ? t()[`${key}With`](short(match.players[ME].hand.find((c) => c.id === match.opening))) : t()[key]);
+
 function drawPicked() {
   const swapping = isSwapping(), myTurn = isMyTurn(), nothing = nothingBeats();
   document.querySelectorAll("#hand .card").forEach((n) => n.setAttribute("aria-pressed", picked.includes(n.dataset.id)));
@@ -490,7 +499,7 @@ function drawPicked() {
   let text = "";
   if (swapping) text = t().swapWin(nameOf(match.swap.loser), short(match.swap.given));
   else if (match.phase === "play" && match.out.includes(ME)) text = t().out;
-  else if (myTurn) text = message || (ready ? t().good(describe(match.players[ME].hand.filter((c) => picked.includes(c.id)))) : match.mustOpen ? t().open : !match.table ? t().yourLead : nothing ? (options.autoPass ? t().autoPassing : t().cannot) : t().yourTurn(describe(match.table)));
+  else if (myTurn) text = message || (ready ? t().good(describe(match.players[ME].hand.filter((c) => picked.includes(c.id)))) : match.mustOpen ? opening("open") : !match.table ? t().yourLead : nothing ? (options.autoPass ? t().autoPassing : t().cannot) : t().yourTurn(describe(match.table)));
   else if (match.phase === "play") text = t().waiting(nameOf(match.turn));
   $("status").textContent = text;
   $("status").className = message ? "bad" : myTurn || swapping ? "now" : "";
@@ -523,7 +532,7 @@ function showEnd() {
   $("next").disabled = false;
   $("scores").replaceChildren(
     make("tr", {}, ...[t().player, t().points, t().total].map((x) => make("th", { textContent: x }))),
-    ...match.out.map((seat, place) => make("tr", { className: seat === ME ? "me" : "" }, make("td", {}, avatar(faceOf(seat)), nameOf(seat)), make("td", { textContent: `+${Game.POINTS[place]}` }), make("td", { textContent: match.players[seat].score }))));
+    ...match.out.map((seat, place) => make("tr", { className: seat === ME ? "me" : "" }, make("td", {}, avatar(faceOf(seat)), nameOf(seat)), make("td", { textContent: `+${Game.points(match)[place]}` }), make("td", { textContent: match.players[seat].score }))));
   $("next").textContent = over ? (mode === "online" ? t().toTable : mode === "cupEnd" ? t().cupToCup : t().again) : t().next;
   if ($("end").open) return;
   $("end").showModal();
@@ -564,15 +573,16 @@ function moved(seat, play, old) {
     pay({ fours: four ? 1 : 0, scales: play.kind === "scale" ? 1 : 0 });
   }
   if (mode === "online" || !options.chatter) return;
-  const other = [1, 2, 3].filter((s) => s !== seat && match.players[s].hand.length)[Math.floor(Math.random() * 2)];
+  const talkers = others().filter((s) => s !== seat && match.players[s].hand.length);
+  const other = talkers[Math.floor(Math.random() * talkers.length)];
   if (four && other) say(other, Math.random() < 0.5 ? 6 : 0);
-  else if (match.out.length > old.out.length && match.out.length === 1) say(seat === ME ? other || 1 : seat, seat === ME ? 0 : 7);
+  else if (match.out.length > old.out.length && match.out.length === 1) say(seat === ME ? other || others()[0] : seat, seat === ME ? 0 : 7);
 }
 // After a hand: totals, tasks and coins.
 function settle() {
-  const points = Game.POINTS[match.out.indexOf(ME)];
+  const points = Game.points(match)[match.out.indexOf(ME)];
   const won = match.phase === "over" && match.winners.includes(ME);
-  stats = Stats.hand(stats, match, ME, levelNow(), Game.POINTS);
+  stats = Stats.hand(stats, match, ME, levelNow(), Game.points(match));
   const before = wallet.coins;
   wallet.coins += Economy.forHand(points) + (won ? Economy.forWin(levelNow()) : 0);
   pay({ hands: 1, points, first: match.out[0] === ME ? 1 : 0, won: won ? 1 : 0, daily: mode === "daily" ? 1 : 0 });
@@ -634,7 +644,7 @@ $("play").addEventListener("click", () => {
     return;
   }
   const error = Game.check(match, ME, picked);
-  if (error) no(t()[error] || "");
+  if (error) no(error === "mustOpen" ? opening(error) : t()[error] || "");
   else if (mode === "online") Online.send({ type: "play", ids: picked });
   else go(Game.play(match, ME, picked));
 });
@@ -664,6 +674,7 @@ $("end").addEventListener("cancel", (event) => event.preventDefault());
 // ---------- the menu on the table
 
 function drawMenu() {
+  $("counter-note").textContent = Game.isDuel(match) ? t().counterDuel : t().counterNote;
   $("mute").textContent = options.sound ? t().soundOff : t().soundOn;
   const known = new Set([...match.used, ...match.players[ME].hand].map((c) => c.id));
   const left = {};
@@ -686,7 +697,7 @@ $("say-form").addEventListener("submit", (event) => {
   $("say").close();
   if (mode === "online") { Online.send({ type: "say", text }); return; }
   say(ME, text);
-  if (options.chatter) setTimeout(() => say(1 + Math.floor(Math.random() * 3), [0, 6, 7][Math.floor(Math.random() * 3)]), 1100);
+  if (options.chatter) setTimeout(() => say(others()[Math.floor(Math.random() * others().length)], [0, 6, 7][Math.floor(Math.random() * 3)]), 1100);
 });
 $("open-say").addEventListener("click", () => {
   unread = false;
@@ -699,7 +710,7 @@ $("open-say").addEventListener("click", () => {
       $("say").close();
       if (mode === "online") { Online.send({ type: "say", phrase: i }); return; }
       say(ME, i);
-      if (options.chatter) setTimeout(() => say(1 + Math.floor(Math.random() * 3), [3, 7, 0, 7, 3, 0, 6, 7][i]), 900);
+      if (options.chatter) setTimeout(() => say(others()[Math.floor(Math.random() * others().length)], [3, 7, 0, 7, 3, 0, 6, 7][i]), 900);
     };
     return node;
   }));

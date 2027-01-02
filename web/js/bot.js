@@ -138,7 +138,7 @@ const Bot = (() => {
   function hard(view, n, table, counts, rest, random, budget) {
     const { seat } = view;
     let options = moves(n, table);
-    if (view.mustOpen) options = options.filter((m) => m.values.includes(3));
+    if (view.mustOpen) options = options.filter((m) => m.values.includes(view.opening));
     if (options.length + (table ? 1 : 0) < 2) return options[0] || null;
     const mine = total(n);
     const all = options.find((m) => m.values.length === mine);
@@ -186,7 +186,7 @@ const Bot = (() => {
     for (const c of [...view.used, ...view.hand]) rest[c.value]--;
     let m;
     if (level === "hard") m = hard(view, n, table, view.counts, rest, random, budget);
-    else if (view.mustOpen) m = moves(n, null).filter((o) => o.values.includes(3)).sort((a, b) => cost(without(n, a)) - cost(without(n, b)))[0];
+    else if (view.mustOpen) m = moves(n, null).filter((o) => o.values.includes(view.opening)).sort((a, b) => cost(without(n, a)) - cost(without(n, b)))[0];
     else m = level === "easy" ? easy(n, table, random) : think(n, table, view.counts, view.seat, rest, nerve);
     if (!m) return null;
     // Leave a partner's good play alone, unless this move takes you out.
@@ -194,7 +194,7 @@ const Bot = (() => {
       const cheap = table.kind === "group" && table.size < 3 && table.top <= 9 && m.top <= 12 && view.counts[view.partner] > 3;
       if (!cheap) return null;
     }
-    // Turn values back into cards. The 3 of spades sorts first among the threes, so it opens.
+    // Turn values back into cards. The card that has to open sorts first among its kind, so it is taken.
     const need = m.values.reduce((o, v) => ({ ...o, [v]: (o[v] || 0) + 1 }), {});
     return view.hand.filter((c) => need[c.value]-- > 0).map((c) => c.id);
   }
@@ -209,7 +209,7 @@ const Bot = (() => {
   function options(view) {
     const n = tally(view.hand);
     let list = moves(n, view.table && R.read(view.table));
-    if (view.mustOpen) list = list.filter((m) => m.values.includes(3));
+    if (view.mustOpen) list = list.filter((m) => m.values.includes(view.opening));
     return list.length;
   }
 

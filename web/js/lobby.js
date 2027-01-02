@@ -9,8 +9,10 @@ const Lobby = (() => {
   const ids = (list) => new Set(Array.isArray(list) ? list.slice(0, 200).filter(isId) : []);
 
   // idOf turns a player's secret key into the code they give to friends. random(n) is a whole number below n.
-  function create({ idOf, newKey, random, maxRooms = 2000, onReport = () => {}, mail: kept = [], onMail = () => {} }) {
+  function create({ idOf, newKey, random, maxRooms = 2000, onReport = () => {}, mail: kept = [], onMail = () => {}, tables = [], onTable = () => {} }) {
     const rooms = new Map();
+    const moved = new Set(); // tables that changed since they were last written down
+    for (const saved of tables) { for (const s of saved.seats) if (s?.key) s.here = false; rooms.set(saved.code, R.create({ code: saved.code, saved })); }
     const players = new Map(); // key -> player
     const keys = new Map(); // friend code -> key
     const mail = new Map(kept); // friend code -> { requests, accepted }: waits for people who are not connected
@@ -22,7 +24,7 @@ const Lobby = (() => {
     const friends = (a, b) => Boolean(a && b) && a.friends.has(b.id) && b.friends.has(a.id);
     const box = (id, at) => { if (!mail.has(id)) mail.set(id, { requests: [], accepted: [], at }); const m = mail.get(id); m.at = at; return m; };
 
-    function tell(room, at) { for (const s of room.people()) { const p = players.get(s.key); p?.send?.({ type: "room", room: room.view(s.key, at, p.blocked) }); } }
+    function tell(room, at) { moved.add(room.state.code); for (const s of room.people()) { const p = players.get(s.key); p?.send?.({ type: "room", room: room.view(s.key, at, p.blocked) }); } }
     function tellFriends(p) {
       if (!p?.send) return;
       const list = [...p.friends].map(byId).filter((f) => f?.send && friends(p, f)).map((f) => ({ ...person(f), state: roomOf(f)?.playing() ? "busy" : "on" }));
@@ -34,7 +36,10 @@ const Lobby = (() => {
     function connect(hello, send, at) {
       const key = typeof hello.key === "string" && /^[\w-]{24}$/.test(hello.key) ? hello.key : newKey();
       const old = players.get(key);
-      const p = { key, id: idOf(key), send, who: R.person(hello.who), code: old?.code || null, friends: ids(hello.friends), blocked: ids(hello.blocked), goneAt: null };
+      // Already open on another device: that one stays, unless the player asks to play here.
+      if (old?.send && hello.device && !hello.take && old.device !== hello.device) { send({ type: "elsewhere" }); send(null); return null; }
+      const mine = old?.code || [...rooms.values()].find((r) => r.people().some((s) => s.key === key))?.state.code || null;
+      const p = { key, id: idOf(key), send, who: R.person(hello.who), code: mine, device: hello.device || null, friends: ids(hello.friends), blocked: ids(hello.blocked), goneAt: null };
       if (old?.send) old.send(null);
       players.set(key, p);
       keys.set(p.id, key);
@@ -47,7 +52,8 @@ const Lobby = (() => {
       return p;
     }
     function disconnect(p, send, at) {
-      if (p.send !== send) return;
+      // An old connection that closes after the player came back with a new one changes nothing.
+      if (p.send !== send || players.get(p.key) !== p) return;
       p.send = null;
       p.goneAt = at;
       const room = roomOf(p);
@@ -145,7 +151,7 @@ const Lobby = (() => {
         result = found ? sit(p, found, at) : { error: "noTable" };
       } else if (message.type === "quick") {
         const want = R.tidy(message.options);
-        const wanted = [...rooms.values()].find((r) => r.state.open && !r.state.match && r.people().length < 4 && r.state.options.teams === want.teams && r.state.options.target === want.target);
+        const wanted = [...rooms.values()].find((r) => r.state.open && !r.state.match && r.people().length < want.players && r.state.options.players === want.players && r.state.options.teams === want.teams && r.state.options.target === want.target);
         result = sit(p, wanted || open(message.options, true, at), at);
       } else if (!mine) result = { error: "notHere" };
       else if (message.type === "leave") { mine.leave(p.key, at); p.code = null; result = { ok: true, moved: true }; }
@@ -163,17 +169,19 @@ const Lobby = (() => {
     function tick(at) {
       for (const [code, room] of rooms) {
         if (room.people().some((s) => s.here)) room.emptyAt = null; else if (!room.emptyAt) room.emptyAt = at;
-        if (room.emptyAt && at - room.emptyAt > MINUTE) { rooms.delete(code); continue; }
+        if (room.emptyAt && at - room.emptyAt > (room.playing() ? 3 : 15) * MINUTE) { rooms.delete(code); moved.add(code); continue; }
         const was = room.playing();
         if (!room.emptyAt && room.tick(at)) { tell(room, at); changed(room, was); }
       }
     }
+    // Writes the tables down, so that nobody loses one when the server restarts.
+    function store() { for (const code of moved) onTable(code, rooms.get(code)?.state || null); moved.clear(); }
     function sweep(at) {
       for (const [key, p] of players) if (!p.send && at - p.goneAt > 10 * MINUTE) { players.delete(key); keys.delete(p.id); }
       for (const [id, m] of mail) if (at - m.at > WEEK || (!m.requests.length && !m.accepted.length)) { mail.delete(id); keep(id); }
       while (mail.size > 50000) { const id = mail.keys().next().value; mail.delete(id); keep(id); }
     }
-    return { connect, disconnect, handle, tick, sweep, rooms, players };
+    return { connect, disconnect, handle, tick, sweep, store, rooms, players };
   }
   return { create, isId };
 })();

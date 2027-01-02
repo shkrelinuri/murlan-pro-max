@@ -119,6 +119,6 @@ function drawReview() {
   const row = (seat) => make("li", {}, avatar(faceOf(seat)), make("div", {}, make("b", { textContent: nameOf(seat) }), make("span", { className: "minis" }, ...match.dealt[seat].map(small))));
   const tricks = [[]];
   for (const move of match.log) if (move) tricks[tricks.length - 1].push(move); else tricks.push([]);
-  $("review-body").replaceChildren(make("p", { textContent: t().reviewLead }), make("h3", { textContent: t().dealtCards }), make("ul", { className: "dealt" }, ...[0, 1, 2, 3].map(row)),
+  $("review-body").replaceChildren(make("p", { textContent: t().reviewLead }), make("h3", { textContent: t().dealtCards }), make("ul", { className: "dealt" }, ...Game.seats(match).map(row)),
     make("h3", { textContent: t().moves }), make("ol", { className: "tricks" }, ...tricks.filter((x) => x.length).map((moves) => make("li", {}, ...moves.map(({ seat, cards }) => make("p", { className: cards ? "" : "passed" }, make("b", { textContent: nameOf(seat) }), cards ? make("span", { className: "minis" }, ...sorted(cards).map(small)) : t().passed))))));
 }

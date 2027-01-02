@@ -26,6 +26,7 @@ function addFriend(person) {
 
 function drawFriends() {
   if (Online.canUse() && Online.status() === "off") Online.connect();
+  if (Online.status() === "elsewhere") { $("friends-body").replaceChildren(...elsewhere()); return; }
   const button = (text, go, className = "") => { const node = make("button", { type: "button", className, textContent: text }); node.onclick = go; return node; };
   const typed = $("friend-code")?.value || "";
   const code = make("input", { id: "friend-code", className: "code-in", maxLength: 8, autocomplete: "off", value: typed });

@@ -139,3 +139,67 @@ test("written messages are cleaned, and blocked players are not heard", () => {
   assert.equal(room.view("b", 5200).said.find(Boolean).what, "Përshëndetje");
   assert.ok(room.view("b", 5200, new Set([ids[0]])).said.every((s) => s === null));
 });
+
+test("one against one: 14 cards each, the lowest card starts, and matches finish", () => {
+  const scores = { easy: 0, medium: 0 };
+  for (let i = 0; i < 40; i++) {
+    const random = Economy.seeded(`duel ${i}`);
+    let m = Game.start({ target: 21, players: 2 }, random);
+    assert.deepEqual(m.players.map((p) => p.hand.length), [14, 0, 14, 0]);
+    const first = m.players[m.turn].hand.find((c) => c.id === m.opening);
+    assert.ok(m.players.every((p) => p.hand.every((c) => c.value >= first.value)));
+    for (let step = 0; m.phase !== "over" && step < 5000; step++) {
+      if (m.phase === "end") { assert.equal(m.out.length, 2); m = Game.deal(m, random); continue; }
+      if (m.phase === "swap") { m = Game.giveBack(m, Bot.giveBack(m.players[m.swap.winner].hand, Game.returnable(m))); assert.deepEqual(m.players.map((p) => p.hand.length), [14, 0, 14, 0]); continue; }
+      const level = i % 4 === 0 && step < 8 ? "hard" : m.turn ? "easy" : "medium";
+      const ids = Bot.choose(Game.seen(m, m.turn), level, random, { ms: 30, deals: 5 });
+      m = ids ? Game.play(m, m.turn, ids) : Game.pass(m, m.turn);
+      assert.ok(!m.error, m.error);
+    }
+    assert.equal(m.phase, "over");
+    assert.equal(m.winners.length, 1);
+    assert.equal(m.players[m.winners[0]].score, 21);
+    assert.equal(m.players[2 - m.winners[0]].score % 3, 0);
+    scores[m.winners[0] ? "easy" : "medium"]++;
+  }
+  assert.ok(scores.medium > scores.easy, JSON.stringify(scores));
+});
+
+test("one against one online has two seats, and each side only sees its own cards", () => {
+  const room = table({ players: 2, teams: true, target: 11 }, "duel");
+  assert.equal(room.join("c", { name: "Dea" }, 0).error, "full");
+  assert.equal(room.state.options.teams, false);
+  assert.ok(room.start("a", 0).ok);
+  const v = room.view("b", 1);
+  assert.deepEqual(v.match.players.map((p) => p.hand.length), [14, 0, 14, 0]);
+  assert.ok(v.match.players[2].hand.every((c) => c === null));
+  assert.equal(v.seats[2].name, "Arta");
+  let now = 0;
+  while (room.playing()) { now += 30000; room.act("a", { type: "next" }, now); room.act("b", { type: "next" }, now); room.tick(now); }
+  assert.equal(room.state.match.winners.length, 1);
+});
+
+test("the computer hands the cards back, and a phone that looked away keeps its seat", () => {
+  const room = table({ seconds: 20 });
+  room.gone("a", 1);
+  assert.ok(room.state.seats[0] && !room.state.seats[0].here);
+  assert.ok(room.view("b", 1).host);
+  room.join("a", { name: "Arta", avatar: 1 }, 2);
+  assert.ok(room.view("a", 2).host);
+  room.start("a", 2);
+  let now = 2;
+  while (!(room.state.seats[0].missed >= 2 && room.state.match.turn === 0 && room.state.match.phase === "play")) { now += 30000; room.tick(now); }
+  assert.ok(room.view("a", now).seats[0].idle);
+  assert.ok(room.view("a", now).left <= 2000);
+  room.act("a", { type: "here" }, now);
+  assert.equal(room.view("a", now).left, 20000);
+});
+
+test("strangers who finish a match can start another one", () => {
+  const room = Room.create({ code: "ABCDE", options: { target: 11 }, open: true, random: Economy.seeded("open"), now: 0 });
+  room.join("a", { name: "Arta" }, 0);
+  let now = 0;
+  do { now += 30000; room.tick(now); } while (room.playing());
+  assert.equal(room.view("a", now).open, false);
+  assert.ok(room.start("a", now).ok);
+});

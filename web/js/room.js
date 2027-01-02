@@ -10,17 +10,19 @@ const Room = (() => {
   const PHRASES = 8;
 
   function tidy(options = {}) {
-    return { target: [11, 21, 31, 51].includes(options?.target) ? options.target : 21, teams: options?.teams === true, swap: options?.swap !== false, seconds: [10, 20, 30].includes(options?.seconds) ? options.seconds : 20 };
+    return { target: [11, 21, 31, 51].includes(options?.target) ? options.target : 21, teams: options?.teams === true && options?.players !== 2, players: options?.players === 2 ? 2 : 4, swap: options?.swap !== false, seconds: [10, 20, 30].includes(options?.seconds) ? options.seconds : 20 };
   }
   function person(who = {}) {
     const name = String(who?.name || "").trim().replace(/\s+/g, " ");
     return { name: /^[\p{L}\p{N}_ ]{3,16}$/u.test(name) ? name : "", avatar: Number.isInteger(who?.avatar) && who.avatar >= 0 && who.avatar < 16 ? who.avatar : 5 };
   }
 
-  function create({ code, options, open = false, random = Math.random, now = Date.now() }) {
-    const room = { code, options: tidy(options), open, seats: [null, null, null, null], match: null, due: open ? now + WAIT.open : null, said: [null, null, null, null], saidAt: [0, 0, 0, 0], lines: [], ready: [] };
+  function create({ code, options, open = false, random = Math.random, now = Date.now(), saved = null }) {
+    const room = saved || { code, options: tidy(options), open, seats: [null, null, null, null], match: null, due: open ? now + WAIT.open : null, said: [null, null, null, null], saidAt: [0, 0, 0, 0], lines: [], ready: [] };
     const seatOf = (key) => room.seats.findIndex((s) => s && s.key === key);
     const people = () => room.seats.filter((s) => s && s.key);
+    // The order in which seats are taken: two friends sit across from each other.
+    const places = room.options.players === 2 ? [0, 2] : [0, 2, 1, 3];
     const host = () => room.seats.findIndex((s) => s && s.key && s.here);
     const playing = () => Boolean(room.match) && room.match.phase !== "over";
 
@@ -29,10 +31,10 @@ const Room = (() => {
       if (old >= 0) { Object.assign(room.seats[old], { here: true, missed: 0, ...(playing() ? {} : person(who)) }); if (playing()) arm(at); return { ok: true }; }
       if (playing()) return { error: "started" };
       if (room.match) clear();
-      const seat = [0, 2, 1, 3].find((i) => !room.seats[i]);
+      const seat = places.find((i) => !room.seats[i]) ?? places.find((i) => !room.seats[i].here);
       if (seat === undefined) return { error: "full" };
       room.seats[seat] = { key, ...person(who), id: who?.id || null, here: true, missed: 0 };
-      if (room.open && people().length === 4) begin(at);
+      if (room.open && people().length === places.length) begin(at);
       return { ok: true };
     }
     // After a match the computer players get up and the table can fill again.
@@ -41,7 +43,10 @@ const Room = (() => {
     function gone(key, at) {
       const seat = seatOf(key);
       if (seat < 0) return;
-      if (!playing()) room.seats[seat] = null; else { room.seats[seat].here = false; arm(at); }
+      // Before the match a friend only went to another app to send the code, so the seat is kept.
+      if (!playing() && room.open) { room.seats[seat] = null; return; }
+      room.seats[seat].here = false;
+      if (playing()) arm(at);
     }
     function leave(key, at) {
       const seat = seatOf(key);
@@ -54,7 +59,7 @@ const Room = (() => {
       return { key: null, name, avatar, here: true, missed: 0, bot: true };
     }
     function begin(at) {
-      room.seats.forEach((s, i) => { if (!s) room.seats[i] = bot(i); });
+      for (const i of places) if (!room.seats[i]) room.seats[i] = bot(i);
       room.match = G.start(room.options, random);
       room.ready = [];
       arm(at);
@@ -79,6 +84,8 @@ const Room = (() => {
       if (next.error) return next;
       if (next.phase !== room.match.phase) room.ready = [];
       room.match = next;
+      // Strangers who stay after a match have a table like any other, where the first one starts the next match.
+      if (next.phase === "over") room.open = false;
       arm(at);
       return { ok: true };
     }
@@ -98,11 +105,14 @@ const Room = (() => {
         return { ok: true };
       }
       if (!room.match) return { error: "notNow" };
+      const slept = me.missed >= 2;
       me.missed = 0;
+      // Back at the phone after the computer took over: the whole time for a turn again.
+      if (message.type === "here") { if (slept && playing() && actor() === seat) arm(at); return { ok: true }; }
       if (message.type === "next") {
         if (room.match.phase !== "end") return { error: "notNow" };
         if (!room.ready.includes(seat)) room.ready.push(seat);
-        if (room.seats.every((s, i) => s.bot || !s.here || room.ready.includes(i))) return set(G.deal(room.match, random), at);
+        if (room.seats.every((s, i) => !s || s.bot || !s.here || room.ready.includes(i))) return set(G.deal(room.match, random), at);
         return { ok: true };
       }
       if (message.type === "play") {
@@ -139,7 +149,7 @@ const Room = (() => {
       const round = (list) => [0, 1, 2, 3].map((i) => list[(i + me) % 4]);
       const out = {
         code: room.code, open: room.open, options: room.options, host: host() === me, left: room.due === null ? null : Math.max(0, room.due - at), total: room.total || WAIT.open,
-        seats: round(room.seats).map((s) => s && { id: s.id || null, name: s.name, avatar: s.avatar, bot: Boolean(s.bot), here: s.here }),
+        seats: round(room.seats).map((s) => s && { id: s.id || null, name: s.name, avatar: s.avatar, bot: Boolean(s.bot), here: s.here, idle: !s.bot && s.missed >= 2 }),
         // A phrase is a number, a written message is text. "at" tells one message from the next.
         said: round(room.said.map((what, i) => (what !== null && at - room.saidAt[i] < 6000 && !blocked.has(room.seats[i]?.id) ? { what, at: room.saidAt[i] } : null))), ready: room.ready.map(turn), match: null,
       };

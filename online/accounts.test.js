@@ -151,3 +151,36 @@ test("only the account can use its name at a table, and friend requests survive 
     await until(() => back.seen.some((m) => m.type === "requests" && m.list[0]?.name === "Arta"));
   } finally { await server.close(); }
 });
+
+test("a second phone waits until it is asked to take over, and a table survives a restart", async () => {
+  const where = file();
+  let server = await serve({ port: 0, file: where });
+  const join = (hello) => { const socket = new WebSocket(`ws://localhost:${server.port}`), me = { seen: [], send: (m) => socket.send(JSON.stringify(m)), closed: 0 }; socket.on("open", () => me.send({ type: "hello", ...hello })); socket.on("close", (code) => { me.closed = code; }); socket.on("error", () => {}); socket.on("message", (d) => { const m = JSON.parse(d); me.seen.push(m); Object.assign(me, m); }); return me; };
+  const until = async (check) => { for (let i = 0; i < 300; i++) { if (check()) return; await new Promise((r) => setTimeout(r, 10)); } throw new Error(`never happened: ${check}`); };
+  try {
+    const who = { name: "Arta" };
+    const one = join({ device: "one", who });
+    await until(() => one.key);
+    one.send({ type: "create", options: { players: 2 }, who });
+    await until(() => one.room);
+    const two = join({ device: "two", key: one.key, who });
+    await until(() => two.closed === 4000);
+    assert.ok(two.seen.some((m) => m.type === "elsewhere"));
+    assert.equal(one.closed, 0);
+    const taken = join({ device: "two", take: true, key: one.key, who });
+    await until(() => taken.room && one.closed === 4000);
+    const friend = join({ device: "three", who: { name: "Genti" } });
+    await until(() => friend.id);
+    friend.send({ type: "join", code: one.room.code, who: { name: "Genti" } });
+    await until(() => friend.room);
+    taken.send({ type: "start" });
+    await until(() => friend.room.match);
+    const cards = taken.room.match.players[0].hand.map((c) => c.id).join();
+    await server.close();
+    server = await serve({ port: 0, file: where });
+    const back = join({ device: "two", key: one.key, who });
+    await until(() => back.room?.match);
+    assert.equal(back.room.code, one.room.code);
+    assert.ok(cards.startsWith(back.room.match.players[0].hand[0].id) || back.room.match.players[0].hand.every((c) => cards.includes(c.id)));
+  } finally { await server.close(); }
+});

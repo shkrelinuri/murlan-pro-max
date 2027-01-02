@@ -12,14 +12,19 @@ const HEADERS = { "access-control-allow-origin": "*", "access-control-allow-head
 function create(db) {
   db.run("CREATE TABLE IF NOT EXISTS mail (id TEXT PRIMARY KEY, letters TEXT NOT NULL)");
   db.run("CREATE TABLE IF NOT EXISTS reports (at INTEGER NOT NULL, report TEXT NOT NULL)");
+  db.run("CREATE TABLE IF NOT EXISTS tables (code TEXT PRIMARY KEY, state TEXT NOT NULL)");
   const accounts = Accounts.create(db);
   const lobby = Lobby.create({
     idOf, newKey: () => randomBytes(18).toString("base64url"), random: randomInt,
     onReport(report) { console.log(`REPORT ${JSON.stringify(report)}`); db.run("INSERT INTO reports (at, report) VALUES (?, ?)", report.at, JSON.stringify(report)); },
     mail: db.all("SELECT id, letters FROM mail").map(({ id, letters }) => [id, JSON.parse(letters)]),
     onMail(id, letters) { if (letters) db.run("INSERT INTO mail (id, letters) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET letters = excluded.letters", id, JSON.stringify(letters)); else db.run("DELETE FROM mail WHERE id = ?", id); },
+    tables: db.all("SELECT state FROM tables").map(({ state }) => JSON.parse(state)),
+    // What was said at the table is not written down.
+    onTable(code, state) { if (state) db.run("INSERT INTO tables (code, state) VALUES (?, ?) ON CONFLICT (code) DO UPDATE SET state = excluded.state", code, JSON.stringify({ ...state, lines: [], said: [null, null, null, null] })); else db.run("DELETE FROM tables WHERE code = ?", code); },
   });
   const links = new Set();
+  let ticks = 0;
 
   // One connected page. "write" sends text and "close" ends the connection.
   function connect(write, close) {
@@ -54,7 +59,7 @@ function create(db) {
         if (!player) { if (message.type === "hello") player = lobby.connect(message, send, at); } else if (player.send === send) lobby.handle(player, message, at);
       } catch (error) { console.error(error); send({ type: "error", error: "unknown" }); }
     }
-    function gone() { if (!links.delete(link)) return; if (player) lobby.disconnect(player, send, Date.now()); }
+    function gone() { if (!links.delete(link)) return; if (player) lobby.disconnect(player, send, Date.now()); if (!links.size) lobby.store(); }
     return { hear, gone };
   }
 
@@ -74,7 +79,7 @@ function create(db) {
 
   return {
     connect, ask, lobby,
-    tick: () => lobby.tick(Date.now()),
+    tick() { lobby.tick(Date.now()); if (++ticks % 50 === 0) lobby.store(); },
     sweep() { const at = Date.now(); lobby.sweep(at); accounts.tidy(at); for (const link of links) if (at - link.heard > SILENT) link.close(1001); },
     quiet: () => !links.size && !lobby.rooms.size,
   };

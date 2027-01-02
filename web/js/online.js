@@ -1,12 +1,14 @@
 // The player's side of online play. The server decides everything: this only sends what the player does and draws what comes back.
 const Online = (() => {
   let socket = null, room = null, wanted = false, tries = 0, status = "off", problem = "", retry, ending;
+  let take = false; // play here although another device is connected
   let waiting = null; // sent as soon as there is a connection
   let inviteNext = null; // a friend to invite as soon as the table is open
   let here = []; // friends who are connected
   let requests = [];
   let due = 0, total = 0, lastSecond = -1;
   let heard = 0;
+  const device = () => { try { let id = localStorage.getItem("murlan-device"); if (!id) { id = `${Date.now()}-${Math.random()}`; localStorage.setItem("murlan-device", id); } return id; } catch { return "this"; } };
   // Remembers on this device that a match is on, so closing the game by accident brings you back to the table.
   const SEAT = "murlan-seat";
   const seated = (value) => { try { if (value === undefined) return localStorage.getItem(SEAT) === "1"; if (value) localStorage.setItem(SEAT, "1"); else localStorage.removeItem(SEAT); } catch { /* nothing is kept */ } return false; };
@@ -24,14 +26,26 @@ const Online = (() => {
     status = "connecting";
     clearTimeout(retry);
     const mine = socket = typeof Demo !== "undefined" ? Demo.socket() : new WebSocket(CONFIG.server);
-    mine.onopen = () => mine.send(JSON.stringify({ type: "hello", key: net.key, token: Account.token(), who: who(), friends: net.friends.map((f) => f.id), blocked: net.blocked }));
+    mine.onopen = () => mine.send(JSON.stringify({ type: "hello", key: net.key, token: Account.token(), device: device(), take, who: who(), friends: net.friends.map((f) => f.id), blocked: net.blocked }));
     mine.onmessage = (event) => { if (socket === mine) { heard = Date.now(); hear(JSON.parse(event.data)); } };
     mine.onclose = (event) => {
       if (socket !== mine) return;
       socket = null;
       here = [];
-      // 4000: the same player opened the game somewhere else.
-      if (!wanted || event.code === 4000) { status = "off"; redraw(); return; }
+      // 4000: the same player is connected somewhere else. Trying again by itself would throw the other one out, and back again without end.
+      if (event.code === 4000) {
+        status = "elsewhere";
+        wanted = false;
+        waiting = null;
+        room = null;
+        seated(false);
+        const atTable = mode === "online";
+        sitOut();
+        if (atTable && screen === "game") goTo("online");
+        redraw();
+        return;
+      }
+      if (!wanted) { status = "off"; redraw(); return; }
       status = "lost";
       redraw();
       if (screen === "game" && mode === "online") toast(t().offline);
@@ -49,11 +63,11 @@ const Online = (() => {
   function badge() { const bar = $("bar-friends"); bar.hidden = !canOnline(); if (requests.length) bar.dataset.count = requests.length; else delete bar.dataset.count; }
   function send(data) {
     if (socket?.readyState === 1 && status === "on") socket.send(JSON.stringify(data));
-    else { if (["create", "join", "quick", "add"].includes(data.type)) waiting = data; connect(); redraw(); }
+    else { if (["create", "join", "quick", "add", "leave"].includes(data.type)) waiting = data; connect(); redraw(); }
   }
 
   const HEAR = {
-    hello({ key, id }) { net = { ...net, key, id }; save(); tries = 0; status = "on"; if (waiting) { send(waiting); waiting = null; } redraw(); },
+    hello({ key, id }) { net = { ...net, key, id }; save(); tries = 0; take = false; status = "on"; if (waiting) { send(waiting); waiting = null; } redraw(); },
     error({ error }) { problem = t().netErrors[error] ?? ""; if (screen === "online") drawOnline(); else { if (problem) toast(problem); if (screen === "game") drawHand(); } },
     room(data) { receive(data.room); if (inviteNext && room && !room.match) { send({ type: "invite", id: inviteNext }); inviteNext = null; } },
     friends({ list }) {
@@ -92,6 +106,7 @@ const Online = (() => {
     due = next.left === null ? 0 : Date.now() + next.left;
     if (!next.match || (next.match.phase === "over" && mode !== "online")) { if (mode === "online" && !next.match) sitOut(); redraw(); if (screen === "game" && !next.match) goTo("online"); return; }
     if (mode !== "online") { sitDown("online", next.match); if (screen === "game") draw(); return; }
+    if (next.seats[0].idle && !before?.seats[0].idle) toast(t().asleep);
     const old = match;
     match = next.match;
     const same = old.round === match.round && before?.match;
@@ -111,12 +126,16 @@ const Online = (() => {
 
   // ---------- the clock: a ring and the seconds left on whoever has to play
 
+  // Any touch tells the server that you are back, when the computer was playing for you.
+  let woke = 0;
+  addEventListener("pointerdown", () => { if (mode === "online" && room?.seats[0].idle && Date.now() - woke > 1000) { woke = Date.now(); send({ type: "here" }); } });
+
   const secondsLeft = () => Math.max(0, Math.ceil((due - Date.now()) / 1000));
   function clock() {
     document.querySelectorAll(".timed").forEach((n) => { n.classList.remove("timed", "hurry"); n.querySelectorAll(".time, .secs").forEach((x) => x.remove()); });
     if (mode !== "online" || !playing() || total < 5000 || match.phase === "end") return;
     const seat = match.phase === "swap" ? match.swap.winner : match.turn;
-    const home = seat === ME ? $("mine") : $("others").children[seat - 1];
+    const home = seat === ME ? $("mine") : $("others").querySelector(`[data-seat="${seat}"]`);
     const pic = home?.querySelector(".pic");
     if (!pic) return;
     home.classList.add("timed");
@@ -149,7 +168,7 @@ const Online = (() => {
   }
 
   return {
-    connect, send, leave, next, clock, canUse, badge, playing, seat: (i) => room?.seats[i], room: () => room, status: () => status, problem: () => problem, requests: () => requests,
+    connect, send, leave, here: () => { take = true; connect(); redraw(); }, next, clock, canUse, badge, playing, seat: (i) => room?.seats[i], room: () => room, status: () => status, problem: () => problem, requests: () => requests,
     fail: (text) => { problem = text; },
     stateOf: (id) => here.find((f) => f.id === id)?.state || "off",
     back: () => { if (mode !== "online") sitDown("online", room.match); else goTo("game"); },
@@ -162,12 +181,20 @@ const Online = (() => {
     restart() { const old = socket; socket = null; wanted = false; room = null; here = []; requests = []; clearTimeout(retry); status = "off"; old?.close(); if (net.friends.length || net.asked.length || seated()) connect(); badge(); },
   };
 })();
-const tableOptions = () => ({ target: options.target, teams: options.teams, swap: options.swap, seconds: options.seconds });
+const tableOptions = () => ({ target: options.target, ...kind(), swap: options.swap, seconds: options.seconds });
+
+// The same account, or the same browser, is open in two places.
+function elsewhere() {
+  const go = make("button", { type: "button", className: "main big", textContent: t().playHere });
+  go.onclick = Online.here;
+  return [make("p", { textContent: t().elsewhere }), go];
+}
 
 function drawOnline() {
   const body = $("online-body");
   if (Online.canUse() && Online.status() === "off") Online.connect();
   const room = Online.room();
+  if (Online.status() === "elsewhere") { body.replaceChildren(...elsewhere()); return; }
   const button = (text, go, className = "big") => { const node = make("button", { type: "button", className, textContent: text }); node.onclick = go; return node; };
   const note = make("p", { className: "error", textContent: Online.problem() });
   note.setAttribute("role", "alert");
@@ -179,9 +206,9 @@ function drawOnline() {
     const free = net.friends.filter((f) => Online.stateOf(f.id) === "on" && !room.seats.some((s) => s?.id === f.id));
     body.replaceChildren(
       ...(room.open ? [make("p", { id: "starts-in", textContent: t().startsSoon })] : [make("p", { textContent: t().lobbyLead }), make("strong", { className: "code", textContent: room.code }), share]),
-      make("ul", { className: "seats" }, ...room.seats.map((s, i) => make("li", { className: s ? "" : "free" }, ...(s ? [avatar(s.avatar)] : [make("span", { className: "avatar" })]), make("b", { textContent: s ? (i === 0 ? t().you : s.name || t().guest) : t().waiting4 }), ...(room.options.teams && i === 2 ? [make("span", { className: "small", textContent: t().partner })] : [])))),
-      make("p", { className: "small", textContent: `${t().to(room.options.target)}. ${t().teamKinds[room.options.teams]}. ${t().seconds}: ${t().secondsOf(room.options.seconds)}.` }),
-      ...(free.length && room.seats.some((s) => !s) ? [make("h2", { textContent: t().inviteHere }), make("ul", { className: "people" }, ...free.map((f) => friendRow(f, [inviteButton(f)])))] : []), note,
+      make("ul", { className: "seats" }, ...room.seats.map((s, i) => [s, i]).filter(([, i]) => room.options.players !== 2 || i % 2 === 0).map(([s, i]) => make("li", { className: s ? "" : "free" }, ...(s ? [avatar(s.avatar)] : [make("span", { className: "avatar" })]), make("b", { textContent: s ? (i === 0 ? t().you : s.name || t().guest) : t().waiting4 }), ...(s && !s.here ? [make("span", { className: "small", textContent: t().away })] : []), ...(room.options.teams && i === 2 ? [make("span", { className: "small", textContent: t().partner })] : [])))),
+      make("p", { className: "small", textContent: `${t().to(room.options.target)}. ${t().teamKinds[kindOf(room.options)]}. ${t().seconds}: ${t().secondsOf(room.options.seconds)}.` }),
+      ...(free.length && room.seats.some((s, i) => !s && (room.options.players !== 2 || i % 2 === 0)) ? [make("h2", { textContent: t().inviteHere }), make("ul", { className: "people" }, ...free.map((f) => friendRow(f, [inviteButton(f)])))] : []), note,
       ...(room.open ? [] : room.host ? [start] : [make("p", { textContent: t().hostStarts })]), button(t().leaveYes, () => { Online.leave(); drawOnline(); }), make("p", { className: "small", textContent: state }));
     return;
   }
