@@ -19,6 +19,7 @@ The Albanian card game, for the browser, Android and iPhone. In Albanian and Eng
 - Lessons: six short hands that teach the game
 - Daily tasks, ranks and badges, and coins that buy card backs, tables and faces. Coins never touch the cards, and there is nothing to bet on
 - Says why a move isn't allowed, gives hints, counts the cards still out, and skips to the end once you are out
+- A table with everyone in their place: partners sit across from each other, and online you choose your seat
 - Online tables with a code for friends, or with whoever is waiting, with 10, 20 or 30 seconds for a turn
 - Friends: add someone with their code or from the table, see who is online and invite them. Works, but needs the server running somewhere
 - Works without internet and keeps the match when you close it

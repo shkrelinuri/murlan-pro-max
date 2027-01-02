@@ -203,3 +203,18 @@ test("strangers who finish a match can start another one", () => {
   assert.equal(room.view("a", now).open, false);
   assert.ok(room.start("a", now).ok);
 });
+
+test("players choose their seats before the match, and the one who opened the table still starts it", () => {
+  const room = table({ teams: true });
+  room.join("c", { name: "Dea" }, 0);
+  assert.equal(room.view("a", 0).seats[2].name, "Genti");
+  assert.equal(room.act("c", { type: "sit", to: 1 }, 0).error, "notNow");
+  // Genti moves beside Arta, so Dea can sit across from her.
+  assert.ok(room.act("b", { type: "sit", to: 1 }, 0).ok);
+  assert.ok(room.act("c", { type: "sit", to: 1 }, 0).ok);
+  assert.equal(room.view("a", 0).seats[2].name, "Dea");
+  assert.ok(room.act("a", { type: "sit", to: 1 }, 0).ok);
+  assert.ok(room.view("a", 0).host);
+  assert.ok(room.start("a", 0).ok);
+  assert.equal(room.act("b", { type: "sit", to: 1 }, 0).error, "notNow");
+});

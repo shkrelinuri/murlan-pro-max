@@ -18,7 +18,7 @@ Object.assign(TEXT.en, {
   netErrors: { noTable: "There is no table with that code.", full: "That table is full.", started: "That match has already started.", notHost: "Only the person who opened the table can start.", slow: "", busy: "All tables are taken. Try again soon.", badFriend: "That is not a friend code. It has 8 letters and numbers.", ownCode: "That is your own code.", friendAway: "Your friend is not online now.", friendBusy: "Your friend is in a match.", notNow: "", badName: "Use 3 to 16 letters or numbers for the name.", takenName: "That name belongs to an account. Log in, or choose another one." },
   onlineAccount: "You can play as a guest. With an account the name is only yours, and your friends and coins are on every phone.", loggedOut: "You were logged out. Log in again.",
   openWith: (card) => `You start with the lowest card. Your play must include ${card}.`, mustOpenWith: (card) => `The first play must include ${card}.`,
-  elsewhere: "You are connected on another phone or tab. An account can only be at one table at a time.", playHere: "Play here instead", asleep: "The computer is playing for you. Touch the screen to take over.",
+  elsewhere: "You are connected on another phone or tab. An account can only be at one table at a time.", playHere: "Play here instead", sitHere: "Sit here", partnersSit: "Partners sit across from each other. Tap a free seat to change sides.", asleep: "The computer is playing for you. Touch the screen to take over.",
   withServer: {
     deviceNote: "Your account works on any phone or computer. There is no email on it, so write the password down: a forgotten one can't be recovered.",
     removeSure: "This deletes your account, matches, coins and badges everywhere. It can't be undone.",
@@ -57,7 +57,7 @@ Object.assign(TEXT.sq, {
   netErrors: { noTable: "Nuk ka tavolinë me këtë kod.", full: "Tavolina është plot.", started: "Kjo lojë ka filluar.", notHost: "Vetëm ai që hapi tavolinën mund ta nisë.", slow: "", busy: "Të gjitha tavolinat janë zënë. Provo pas pak.", badFriend: "Ky nuk është kod miku. Ka 8 shkronja e numra.", ownCode: "Ky është kodi yt.", friendAway: "Miku nuk është në linjë tani.", friendBusy: "Miku është në lojë.", notNow: "", badName: "Emri duhet të ketë 3 deri në 16 shkronja ose numra.", takenName: "Ky emër i përket një llogarie. Hyr në llogari ose zgjidh një tjetër." },
   onlineAccount: "Mund të luash si mysafir. Me llogari emri është vetëm yti, dhe miqtë e monedhat i ke në çdo telefon.", loggedOut: "Dole nga llogaria. Hyr përsëri.",
   openWith: (card) => `Fillon ti me letrën më të ulët. Duhet të luash edhe ${card}.`, mustOpenWith: (card) => `Loja e parë duhet të ketë ${card}.`,
-  elsewhere: "Je i lidhur në një telefon a dritare tjetër. Një llogari mund të jetë vetëm në një tavolinë.", playHere: "Luaj këtu", asleep: "Po luan kompjuteri për ty. Prek ekranin për të vazhduar vetë.",
+  elsewhere: "Je i lidhur në një telefon a dritare tjetër. Një llogari mund të jetë vetëm në një tavolinë.", playHere: "Luaj këtu", sitHere: "Ulu këtu", partnersSit: "Partnerët ulen përballë njëri-tjetrit. Prek një vend bosh për të ndërruar anë.", asleep: "Po luan kompjuteri për ty. Prek ekranin për të vazhduar vetë.",
   withServer: {
     deviceNote: "Llogaria hapet në çdo telefon a kompjuter. Nuk ka email, ndaj shkruaje diku fjalëkalimin: po e harrove, nuk kthehet dot.",
     removeSure: "Kjo fshin kudo llogarinë, lojërat, monedhat dhe distinktivët. Nuk kthehet më.",

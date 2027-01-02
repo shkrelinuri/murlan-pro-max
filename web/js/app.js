@@ -381,10 +381,12 @@ function draw() {
     if (turn && mode !== "online") left.append(make("span", { className: "dots" }, make("i")));
     else if (place < 0) left.append(make("span", { className: "card back" }), t().cards(p.hand.length));
     const pic = make("button", { type: "button", className: "pic", onclick: () => openPlayer(seat) }, avatar(faceOf(seat)), make("span", { className: "score", textContent: p.score }));
-    const node = make("div", { className: `seat${turn ? " turn" : ""}${place >= 0 || last === "pass" ? " quiet" : ""}` }, pic, make("strong", { textContent: nameOf(seat) }), left);
+    const side = teams ? (seat === 2 ? " ours" : " theirs") : "";
+    const plate = make("div", { className: "plate" }, make("strong", { textContent: nameOf(seat) }), left);
+    const node = make("div", { className: `seat${side}${turn ? " turn" : ""}${place >= 0 || last === "pass" ? " quiet" : ""}` }, pic, plate);
     node.dataset.seat = seat;
-    if (teams && seat === 2) node.append(make("span", { className: "small", textContent: t().partner }));
-    if (mode === "online" && Online.seat(seat) && !Online.seat(seat).here) node.append(make("span", { className: "small", textContent: t().away }));
+    if (teams && seat === 2) plate.append(make("span", { className: "small", textContent: t().partner }));
+    if (mode === "online" && Online.seat(seat) && !Online.seat(seat).here) plate.append(make("span", { className: "small", textContent: t().away }));
     const who = mode === "online" && Online.seat(seat);
     if (who?.id && !net.blocked.includes(who.id) && !net.friends.some((f) => f.id === who.id) && !net.asked.some((f) => f.id === who.id)) {
       pic.append(make("span", { className: "befriend", textContent: "+" }));
@@ -399,9 +401,13 @@ function draw() {
   drawPlayed();
   $("who").textContent = match.table ? t().took(nameOf(match.by)) : match.phase === "play" && match.turn !== ME ? t().lead(nameOf(match.turn)) : "";
   $("note").textContent = swapNote();
-  $("mine").className = match.phase === "play" && match.turn === ME ? "turn" : "";
+  $("mine").className = `${match.phase === "play" && match.turn === ME ? "turn" : ""}${teams ? " ours" : ""}`;
   const place = match.out.indexOf(ME);
-  $("mine").replaceChildren(make("span", { className: "pic" }, avatar(profile.avatar)), make("span", { className: "score", textContent: match.players[ME].score }), ...(place >= 0 ? [make("span", { className: "mark", textContent: t().place(place) })] : match.last[ME] === "pass" ? [make("span", { textContent: t().passed })] : []));
+  // You sit at the near side of the table, with the same marks as everyone else.
+  const me = make("span", { className: "pic" }, avatar(profile.avatar), make("span", { className: "score", textContent: match.players[ME].score }));
+  if (place >= 0) me.append(make("span", { className: "did place", textContent: t().place(place) }));
+  else if (match.last[ME] === "pass") me.append(make("span", { className: "did", textContent: t().passed }));
+  $("mine").replaceChildren(me);
   if (bubbles[ME]) $("mine").append(make("span", { className: "bubble", textContent: bubbles[ME] }));
   drawHand();
   Online.clock();
@@ -409,7 +415,7 @@ function draw() {
 
 function drawPlayed() {
   const put = (box, cards) => {
-    const size = innerWidth >= 860 ? (innerHeight <= 760 ? 64 : 84) : 64;
+    const size = innerWidth >= 860 ? (innerHeight <= 820 ? 64 : 84) : 64;
     const room = Math.min(innerWidth - 60, 620);
     box.style.setProperty("--over", `${cards.length > 1 ? Math.min(6, (room - size) / (cards.length - 1) - size) : 0}px`);
     box.classList.toggle("tight", cards.length > 1 && (room - size) / (cards.length - 1) < size);

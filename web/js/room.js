@@ -23,7 +23,11 @@ const Room = (() => {
     const people = () => room.seats.filter((s) => s && s.key);
     // The order in which seats are taken: two friends sit across from each other.
     const places = room.options.players === 2 ? [0, 2] : [0, 2, 1, 3];
-    const host = () => room.seats.findIndex((s) => s && s.key && s.here);
+    const host = () => {
+      // Whoever has been here longest. Changing seats doesn't change who starts.
+      const here = room.seats.filter((s) => s && s.key && s.here).sort((a, b) => (a.came || 0) - (b.came || 0));
+      return here.length ? room.seats.indexOf(here[0]) : -1;
+    };
     const playing = () => Boolean(room.match) && room.match.phase !== "over";
 
     function join(key, who, at) {
@@ -33,7 +37,7 @@ const Room = (() => {
       if (room.match) clear();
       const seat = places.find((i) => !room.seats[i]) ?? places.find((i) => !room.seats[i].here);
       if (seat === undefined) return { error: "full" };
-      room.seats[seat] = { key, ...person(who), id: who?.id || null, here: true, missed: 0 };
+      room.seats[seat] = { key, ...person(who), id: who?.id || null, here: true, missed: 0, came: room.came = (room.came || 0) + 1 };
       if (room.open && people().length === places.length) begin(at);
       return { ok: true };
     }
@@ -102,6 +106,15 @@ const Room = (() => {
         // The last lines are kept only for reports.
         if (typeof said === "string") room.lines = [...room.lines, { id: me.id, text: said }].slice(-30);
         room.saidAt[seat] = at;
+        return { ok: true };
+      }
+      // Before the match anyone can move to a free seat, to choose a partner. "to" counts from the player's own seat.
+      if (message.type === "sit") {
+        const to = Number.isInteger(message.to) ? (seat + message.to) % 4 : -1;
+        if (room.match || !places.includes(to) || room.seats[to]) return { error: "notNow" };
+        room.seats[to] = me;
+        room.seats[seat] = null;
+        room.said = [null, null, null, null];
         return { ok: true };
       }
       if (!room.match) return { error: "notNow" };

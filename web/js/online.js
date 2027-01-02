@@ -190,6 +190,18 @@ function elsewhere() {
   return [make("p", { textContent: t().elsewhere }), go];
 }
 
+// The table before the match. You are at the near side and a partner is across from you. Free seats can be taken.
+function lobbyTable(room) {
+  const side = (i) => (room.options.teams ? (i % 2 ? " theirs" : " ours") : "");
+  return make("ul", { className: "seats" }, ...room.seats.map((s, i) => {
+    if (room.options.players === 2 && i % 2) return "";
+    const plate = make("div", { className: "plate" }, make("b", { textContent: s ? (i === 0 ? t().you : s.name || t().guest) : t().waiting4 }), ...(s && !s.here ? [make("span", { className: "small", textContent: t().away })] : []), ...(room.options.teams && i === 2 ? [make("span", { className: "small", textContent: t().partner })] : []));
+    const node = make("li", { className: `seat${side(i)}${s ? "" : " free"}` }, s ? avatar(s.avatar) : make("button", { type: "button", className: "avatar", textContent: "+", ariaLabel: t().sitHere, onclick: () => Online.send({ type: "sit", to: i }) }), plate);
+    node.dataset.seat = i;
+    return node;
+  }));
+}
+
 function drawOnline() {
   const body = $("online-body");
   if (Online.canUse() && Online.status() === "off") Online.connect();
@@ -206,7 +218,8 @@ function drawOnline() {
     const free = net.friends.filter((f) => Online.stateOf(f.id) === "on" && !room.seats.some((s) => s?.id === f.id));
     body.replaceChildren(
       ...(room.open ? [make("p", { id: "starts-in", textContent: t().startsSoon })] : [make("p", { textContent: t().lobbyLead }), make("strong", { className: "code", textContent: room.code }), share]),
-      make("ul", { className: "seats" }, ...room.seats.map((s, i) => [s, i]).filter(([, i]) => room.options.players !== 2 || i % 2 === 0).map(([s, i]) => make("li", { className: s ? "" : "free" }, ...(s ? [avatar(s.avatar)] : [make("span", { className: "avatar" })]), make("b", { textContent: s ? (i === 0 ? t().you : s.name || t().guest) : t().waiting4 }), ...(s && !s.here ? [make("span", { className: "small", textContent: t().away })] : []), ...(room.options.teams && i === 2 ? [make("span", { className: "small", textContent: t().partner })] : [])))),
+      lobbyTable(room),
+      ...(room.options.teams ? [make("p", { className: "small", textContent: t().partnersSit })] : []),
       make("p", { className: "small", textContent: `${t().to(room.options.target)}. ${t().teamKinds[kindOf(room.options)]}. ${t().seconds}: ${t().secondsOf(room.options.seconds)}.` }),
       ...(free.length && room.seats.some((s, i) => !s && (room.options.players !== 2 || i % 2 === 0)) ? [make("h2", { textContent: t().inviteHere }), make("ul", { className: "people" }, ...free.map((f) => friendRow(f, [inviteButton(f)])))] : []), note,
       ...(room.open ? [] : room.host ? [start] : [make("p", { textContent: t().hostStarts })]), button(t().leaveYes, () => { Online.leave(); drawOnline(); }), make("p", { className: "small", textContent: state }));
